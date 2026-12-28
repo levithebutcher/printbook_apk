@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Offers PrintBook when a USB printer is plugged in: USB class 7 is "printer", and 1208 (0x04B8) is Seiko Epson Corp. -->
+<resources>
+    <usb-device class="7" />
+    <usb-device vendor-id="1208" />
+</resources>

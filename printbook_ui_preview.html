@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintBook — Interactive UI Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --pb-accent-1: #38bdf8;
+      --pb-accent-2: #6366f1;
+      --pb-accent-rgb: 56, 189, 248;
+      --pb-accent2-rgb: 99, 102, 241;
+      --pb-phone-bg: #0d1117;
+      --pb-phone-text: #f1f5f9;
+      --pb-phone-muted: #94a3b8;
+      --pb-card-bg: rgba(255, 255, 255, 0.055);
+      --pb-card-border: rgba(255, 255, 255, 0.1);
+      --pb-pill-bg: rgba(24, 28, 38, 0.74);
+      --pb-pill-border: rgba(255, 255, 255, 0.14);
+      --pb-overlay-bg: #111418;
+      --pb-overlay-card: #1b1f26;
+    }
+    .phone-shell {
+      background: var(--pb-phone-bg);
+      color: var(--pb-phone-text);
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    .phone-muted { color: var(--pb-phone-muted); }
+    .phone-overlay {
+      background: var(--pb-overlay-bg);
+      color: var(--pb-phone-text);
+    }
+    .phone-overlay-card {
+      background: var(--pb-overlay-card);
+      border: 1px solid var(--pb-card-border);
+    }
+    .pb-gradient-text {
+      background: linear-gradient(135deg, var(--pb-accent-1), var(--pb-accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .pb-gradient-btn {
+      background: linear-gradient(135deg, var(--pb-accent-1), var(--pb-accent-2));
+    }
+    .pb-accent-text { color: var(--pb-accent-1); }
+    .pb-accent-pill {
+      background: rgba(var(--pb-accent-rgb), 0.16);
+      color: var(--pb-accent-1);
+      border: 1px solid rgba(var(--pb-accent-rgb), 0.32);
+    }
+    .glass-pill {
+      background: var(--pb-pill-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid var(--pb-pill-border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .glass-card {
+      background: var(--pb-card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--pb-card-border);
+    }
+    .nav-item-active {
+      background: linear-gradient(135deg, rgba(var(--pb-accent-rgb), 0.28), rgba(var(--pb-accent2-rgb), 0.28));
+      border: 1px solid rgba(var(--pb-accent-rgb), 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto flex flex-col lg:flex-row items-start justify-center gap-6">
+
+    <!-- Left: Interactive Android Phone Prototype -->
+    <div class="w-full max-w-[390px] mx-auto shrink-0">
+      <div class="phone-shell relative rounded-[40px] border-[6px] border-[var(--border)] shadow-2xl overflow-hidden" style="height: 760px;">
+        <!-- Subtle ambient glassmorphic background glow -->
+        <div id="glow-1" class="pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full blur-3xl transition-colors duration-300" style="background: rgba(var(--pb-accent-rgb), 0.18);"></div>
+        <div id="glow-2" class="pointer-events-none absolute bottom-16 -right-16 w-64 h-64 rounded-full blur-3xl transition-colors duration-300" style="background: rgba(var(--pb-accent2-rgb), 0.18);"></div>
+
+        <!-- Android Status Bar -->
+        <div class="relative z-10 flex items-center justify-between px-6 pt-3 pb-1 text-xs phone-muted font-medium">
+          <span>7:44</span>
+          <div class="flex items-center gap-2">
+            <span>4G+</span>
+          </div>
+        </div>
+
+        <!-- Top App Bar (matches sketch: PrintBook on left, Settings icon on right) -->
+        <header id="main-header" class="relative z-10 flex items-center justify-between px-5 py-3">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight pb-gradient-text">PrintBook</h1>
+          </div>
+          <button onclick="openSettings()" aria-label="Settings" class="w-10 h-10 rounded-full glass-card flex items-center justify-center hover:opacity-85 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </button>
+        </header>
+
+        <!-- Main Scrollable Content Area -->
+        <main id="tab-content" class="relative z-10 px-4 pb-28 overflow-y-auto no-scrollbar" style="height: 615px;">
+
+          <!-- TAB 1: HOME -->
+          <section id="view-home" class="space-y-4">
+            <!-- Active Printer Card -->
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+                  </div>
+                  <div>
+                    <p class="text-sm font-semibold text-white">Epson EcoTank L3310</p>
+                    <p class="text-xs text-slate-400">USB OTG • ESC/P-R Ready</p>
+                  </div>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Connected</span>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <button onclick="switchTab('photo')" class="glass-card rounded-2xl p-3 text-left hover:bg-white/10 transition">
+                <div class="text-xs font-semibold text-sky-300 mb-1">Photo</div>
+                <div class="text-xs text-slate-400">Edit &amp; BG</div>
+              </button>
+              <button onclick="switchTab('id')" class="glass-card rounded-2xl p-3 text-left hover:bg-white/10 transition">
+                <div class="text-xs font-semibold text-indigo-300 mb-1">ID Sheet</div>
+                <div class="text-xs text-slate-400">Passport A4</div>
+              </button>
+              <button onclick="switchTab('print')" class="glass-card rounded-2xl p-3 text-left hover:bg-white/10 transition">
+                <div class="text-xs font-semibold text-emerald-300 mb-1">Print PDF</div>
+                <div class="text-xs text-slate-400">Direct USB</div>
+              </button>
+            </div>
+
+            <!-- Recent / Saved Work -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between px-1">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Recent &amp; Saved Files</h2>
+                <span class="text-xs text-sky-400">3 items</span>
+              </div>
+
+              <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/25 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">ID</div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-white truncate">Passport_8x_A4.pdf</p>
+                    <p class="text-xs text-slate-400">IDSheet • 35×45 mm • 2m ago</p>
+                  </div>
+                </div>
+                <button onclick="switchTab('print')" class="text-xs px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 hover:bg-sky-500/30 shrink-0">Print</button>
+              </div>
+
+              <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/25 flex items-center justify-center text-xs font-bold text-sky-300 shrink-0">IMG</div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-white truncate">Aadhaar_Enhanced.png</p>
+                    <p class="text-xs text-slate-400">ImageToolbox • Sharp • 1h ago</p>
+                  </div>
+                </div>
+                <button onclick="switchTab('photo')" class="text-xs px-3 py-1.5 rounded-xl bg-white/10 text-slate-200 hover:bg-white/15 shrink-0">Edit</button>
+              </div>
+
+              <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/25 flex items-center justify-center text-xs font-bold text-rose-300 shrink-0">PDF</div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-white truncate">Ticket_Confirmation.pdf</p>
+                    <p class="text-xs text-slate-400">2 pages • Saved locally</p>
+                  </div>
+                </div>
+                <button onclick="switchTab('print')" class="text-xs px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 hover:bg-sky-500/30 shrink-0">Print</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: PHOTO (IDSheet-Studio + ImageToolbox quick tools) -->
+          <section id="view-photo" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-semibold text-white">Photo Studio</h2>
+                <p class="text-xs text-slate-400">Powered by IDSheet-Studio &amp; ImageToolbox</p>
+              </div>
+              <button class="text-xs px-3 py-1.5 rounded-xl glass-card text-sky-300">+ Pick Photo</button>
+            </div>
+
+            <!-- Live Photo Canvas Preview -->
+            <div class="glass-card rounded-2xl p-4 flex flex-col items-center">
+              <div id="photo-preview-box" class="w-40 h-48 rounded-xl flex items-center justify-center transition-all duration-200 border border-white/15 overflow-hidden relative" style="background: #ffffff;">
+                <!-- Minimal vector portrait silhouette -->
+                <svg id="photo-svg" class="w-28 h-32 text-slate-700 transition-all" viewBox="0 0 100 120" fill="currentColor">
+                  <circle cx="50" cy="36" r="20" />
+                  <path d="M16 112c0-22 15-36 34-36s34 14 34 36H16z" />
+                </svg>
+                <span id="photo-badge" class="absolute bottom-2 right-2 text-xs px-2 py-0.5 rounded bg-black/60 text-white">Original</span>
+              </div>
+            </div>
+
+            <!-- Background Color (IDSheet-Studio style) -->
+            <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-300">Background Removal &amp; Fill</span>
+                <span class="text-xs text-slate-400">EXIF Auto-Fix</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="setPhotoBg('#ffffff', 'Pure White')" class="flex-1 py-2 rounded-xl text-xs font-medium bg-white text-slate-900 border border-white/40">White</button>
+                <button onclick="setPhotoBg('#dbeafe', 'Light Blue')" class="flex-1 py-2 rounded-xl text-xs font-medium bg-blue-100 text-blue-950 border border-blue-200">Blue</button>
+                <button onclick="setPhotoBg('#fee2e2', 'Red ID')" class="flex-1 py-2 rounded-xl text-xs font-medium bg-red-100 text-red-950 border border-red-200">Red</button>
+                <button onclick="setPhotoBg('#1e293b', 'Dark')" class="flex-1 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-100 border border-slate-600">Dark</button>
+              </div>
+            </div>
+
+            <!-- ImageToolbox Quick Filters & Tools -->
+            <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+              <span class="text-xs font-semibold text-slate-300">ImageToolbox Tools</span>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <button onclick="setPhotoFilter('none', 'Original')" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200">Original</button>
+                <button onclick="setPhotoFilter('contrast(1.35) brightness(1.06)', 'Doc Sharp')" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200">Doc Sharp</button>
+                <button onclick="setPhotoFilter('grayscale(1) contrast(1.4)', 'B&W Scan')" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200">B&amp;W Scan</button>
+              </div>
+            </div>
+
+            <div class="flex gap-2.5">
+              <button onclick="switchTab('id')" class="flex-1 py-3 rounded-2xl glass-card text-xs font-semibold text-indigo-300 hover:bg-white/10">Make ID Sheet</button>
+              <button onclick="switchTab('print')" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 text-xs font-semibold text-white shadow-lg">Print Photo</button>
+            </div>
+          </section>
+
+          <!-- TAB 3: ID (IDSheet-Studio / ImageToolbox Sheet Layout) -->
+          <section id="view-id" class="hidden space-y-4">
+            <div>
+              <h2 class="text-base font-semibold text-white">ID &amp; Passport Sheet</h2>
+              <p class="text-xs text-slate-400">Auto-arrange exact-size photos on A4 / 4×6"</p>
+            </div>
+
+            <!-- Live Sheet Preview -->
+            <div class="glass-card rounded-2xl p-4 flex flex-col items-center">
+              <div id="id-sheet-paper" class="w-44 h-56 bg-white rounded-lg p-2.5 shadow-inner grid grid-cols-3 gap-1.5 content-start">
+                <!-- Populated by JS -->
+              </div>
+              <p id="id-sheet-meta" class="text-xs text-slate-400 mt-2.5">A4 Sheet • 6 copies • 35×45 mm</p>
+            </div>
+
+            <!-- Controls -->
+            <div class="glass-card rounded-2xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-300 font-medium">Preset Size</span>
+                <select id="id-preset" onchange="renderIdSheet()" class="bg-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 border border-white/10 text-xs">
+                  <option value="35×45 mm">India / EU Passport (35×45 mm)</option>
+                  <option value="2×2 inch">US Visa / Passport (2×2")</option>
+                  <option value="20×25 mm">Stamp Size (20×25 mm)</option>
+                </select>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-300 font-medium">Copies on Sheet</span>
+                  <span id="id-copies-label" class="font-mono text-sky-300">6 copies</span>
+                </div>
+                <input id="id-copies" type="range" min="2" max="12" value="6" oninput="renderIdSheet()" class="w-full accent-sky-400" />
+              </div>
+            </div>
+
+            <div class="flex gap-2.5">
+              <button onclick="showToast('Saved Passport_Sheet_A4.pdf locally')" class="flex-1 py-3 rounded-2xl glass-card text-xs font-semibold text-slate-200 hover:bg-white/10">Save PDF</button>
+              <button onclick="switchTab('print')" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 text-xs font-semibold text-white shadow-lg">Print Sheet</button>
+            </div>
+          </section>
+
+          <!-- TAB 4: PRINT (Platen + Epson L3310 ESC/P-R) -->
+          <section id="view-print" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-semibold text-white">Direct USB Print</h2>
+                  <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    USB
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400">Epson L3310 • Offline Studio</p>
+              </div>
+              <button class="text-xs px-3 py-1.5 rounded-xl glass-card text-sky-300">Pick PDF</button>
+            </div>
+
+            <!-- Live Document Preview -->
+            <div class="glass-card rounded-2xl p-4 flex items-center gap-4">
+              <div class="w-20 h-28 bg-white rounded-lg p-2 flex flex-col justify-between shrink-0 shadow">
+                <div class="space-y-1">
+                  <div class="h-1.5 w-10 bg-slate-800 rounded"></div>
+                  <div class="h-1 w-full bg-slate-300 rounded"></div>
+                  <div class="h-1 w-12 bg-slate-300 rounded"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-1">
+                  <div class="h-5 bg-sky-100 rounded"></div>
+                  <div class="h-5 bg-sky-100 rounded"></div>
+                </div>
+                <div class="h-1 w-8 bg-slate-300 rounded"></div>
+              </div>
+              <div class="min-w-0 space-y-1">
+                <p class="text-sm font-semibold text-white truncate">Passport_8x_A4.pdf</p>
+                <p class="text-xs text-slate-400">1 page • 300/720 DPI Raster</p>
+                <p id="print-summary" class="text-xs text-sky-300">A4 • Plain Paper • Normal • Color</p>
+              </div>
+            </div>
+
+            <!-- Epson L3310 Settings -->
+            <div class="glass-card rounded-2xl p-3.5 space-y-3 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-300">Paper Size</span>
+                <select id="p-size" onchange="updatePrintSummary()" class="bg-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 border border-white/10">
+                  <option>A4</option>
+                  <option>4×6" Photo</option>
+                  <option>Letter</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-300">Media Type</span>
+                <select id="p-media" onchange="updatePrintSummary()" class="bg-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 border border-white/10">
+                  <option>Plain Paper</option>
+                  <option>Epson Glossy</option>
+                  <option>Matte Paper</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-300">Quality &amp; Color</span>
+                <div class="flex gap-1.5">
+                  <select id="p-quality" onchange="updatePrintSummary()" class="bg-slate-800 text-slate-100 rounded-lg px-2 py-1.5 border border-white/10">
+                    <option>Normal</option>
+                    <option>Draft</option>
+                    <option>High</option>
+                  </select>
+                  <select id="p-color" onchange="updatePrintSummary()" class="bg-slate-800 text-slate-100 rounded-lg px-2 py-1.5 border border-white/10">
+                    <option>Color</option>
+                    <option>Grayscale</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-1 border-t border-white/10">
+                <span class="text-slate-300">Borderless Photo</span>
+                <input id="p-borderless" type="checkbox" class="w-4 h-4 accent-sky-400" />
+              </div>
+            </div>
+
+            <button onclick="simulatePrint()" class="w-full py-3.5 rounded-2xl pb-gradient-btn text-sm font-semibold text-white shadow-lg hover:opacity-95 active:scale-[0.99] transition">
+              Send to Epson L3310 (USB OTG)
+            </button>
+          </section>
+
+        </main>
+
+        <!-- Floating Glassmorphic iOS-style Pill Bottom Navigation -->
+        <nav id="bottom-nav" class="absolute bottom-4 left-4 right-4 z-20 glass-pill rounded-full p-1.5 flex items-center justify-between gap-1">
+          <button onclick="switchTab('home')" id="nav-home" class="nav-item-active flex-1 py-2 px-2 rounded-full flex flex-col items-center gap-0.5 transition text-xs text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <span class="font-medium">Home</span>
+          </button>
+          <button onclick="switchTab('photo')" id="nav-photo" class="flex-1 py-2 px-2 rounded-full flex flex-col items-center gap-0.5 transition text-xs text-slate-300 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span class="font-medium">Photo</span>
+          </button>
+          <button onclick="switchTab('id')" id="nav-id" class="flex-1 py-2 px-2 rounded-full flex flex-col items-center gap-0.5 transition text-xs text-slate-300 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
+            <span class="font-medium">ID</span>
+          </button>
+          <button onclick="switchTab('print')" id="nav-print" class="flex-1 py-2 px-2 rounded-full flex flex-col items-center gap-0.5 transition text-xs text-slate-300 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span class="font-medium">Print</span>
+          </button>
+        </nav>
+
+        <!-- SETTINGS OVERLAY (Only Settings; About is a separate sub-screen inside) -->
+        <div id="settings-overlay" class="phone-overlay hidden absolute inset-0 z-30 flex flex-col">
+          <!-- Top Bar -->
+          <div class="flex items-center gap-3 px-4 pt-8 pb-3 border-b border-white/10">
+            <button onclick="closeSettings()" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <h2 class="text-base font-semibold">Settings</h2>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-5">
+            <!-- Color Theme Picker inside Settings -->
+            <div class="space-y-2">
+              <p class="text-xs font-medium phone-muted px-1">Color Theme</p>
+              <div class="phone-overlay-card rounded-2xl p-3.5 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium">Active Theme</span>
+                  <span id="settings-theme-name" class="pb-accent-text font-medium">Ocean Glass</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button onclick="applyTheme('ocean')" class="py-2 px-2 rounded-xl border border-white/10 bg-sky-500/15 text-sky-300 font-medium">Ocean</button>
+                  <button onclick="applyTheme('emerald')" class="py-2 px-2 rounded-xl border border-white/10 bg-emerald-500/15 text-emerald-300 font-medium">Emerald</button>
+                  <button onclick="applyTheme('sunset')" class="py-2 px-2 rounded-xl border border-white/10 bg-amber-500/15 text-amber-300 font-medium">Sunset</button>
+                  <button onclick="applyTheme('violet')" class="py-2 px-2 rounded-xl border border-white/10 bg-purple-500/15 text-purple-300 font-medium">Violet</button>
+                  <button onclick="applyTheme('mono')" class="py-2 px-2 rounded-xl border border-white/10 bg-zinc-500/20 text-zinc-200 font-medium">Mono</button>
+                  <button onclick="applyTheme('frost')" class="py-2 px-2 rounded-xl border border-white/20 bg-white/80 text-slate-900 font-medium">Light Frost</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Customization Settings -->
+            <div class="space-y-2">
+              <p class="text-xs font-medium phone-muted px-1">Customization</p>
+              <div class="phone-overlay-card rounded-2xl divide-y divide-white/5 text-xs">
+                <div class="flex items-center justify-between p-3.5">
+                  <div>
+                    <p class="font-medium">Glassmorphic Nav Bar</p>
+                    <p class="phone-muted mt-0.5">Frosted blur on bottom pill</p>
+                  </div>
+                  <input type="checkbox" checked class="w-4 h-4 accent-sky-400" />
+                </div>
+                <div class="flex items-center justify-between p-3.5">
+                  <div>
+                    <p class="font-medium">Auto-save Exported PDFs</p>
+                    <p class="phone-muted mt-0.5">Show saved files on Home tab</p>
+                  </div>
+                  <input type="checkbox" checked class="w-4 h-4 accent-sky-400" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Printer Settings -->
+            <div class="space-y-2">
+              <p class="text-xs font-medium phone-muted px-1">Printer</p>
+              <div class="phone-overlay-card rounded-2xl divide-y divide-white/5 text-xs">
+                <div class="flex items-center justify-between p-3.5">
+                  <span class="font-medium">Default USB Printer</span>
+                  <span class="pb-accent-text">Epson L3310</span>
+                </div>
+                <div class="flex items-center justify-between p-3.5">
+                  <span class="font-medium">Driver Engine</span>
+                  <span class="phone-muted">ESC/P-R (Offline)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Separate Entry to About Screen -->
+            <div class="space-y-2">
+              <p class="text-xs font-medium phone-muted px-1">Info</p>
+              <button onclick="openAbout()" class="phone-overlay-card w-full rounded-2xl p-3.5 flex items-center justify-between hover:opacity-90 transition text-left">
+                <div>
+                  <p class="text-xs font-semibold">About</p>
+                  <p class="text-xs phone-muted mt-0.5">PrintBook v1.0.0 • Developer &amp; Privacy</p>
+                </div>
+                <svg class="w-4 h-4 phone-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEPARATE ABOUT SCREEN (Opened from Settings -> About, exact TapDeck layout) -->
+        <div id="about-overlay" class="phone-overlay hidden absolute inset-0 z-40 flex flex-col">
+          <!-- Top Bar -->
+          <div class="flex items-center gap-3 px-4 pt-8 pb-3 border-b border-white/10">
+            <button onclick="closeAbout()" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <h2 class="text-base font-semibold">About</h2>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar px-4 py-5 space-y-5">
+            <div class="flex flex-col items-center text-center space-y-2">
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-400/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center">
+                <svg class="w-7 h-7 text-sky-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              </div>
+              <h3 class="text-xl font-bold text-white">PrintBook</h3>
+              <p class="text-xs text-slate-400">Version 1.0.0</p>
+              <div class="flex items-center gap-2.5 pt-1">
+                <span class="px-4 py-1.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 text-xs font-medium">GitHub</span>
+                <span class="px-4 py-1.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 text-xs font-medium">Email</span>
+              </div>
+            </div>
+
+            <!-- Developer Card -->
+            <div class="space-y-1.5">
+              <p class="text-xs text-slate-400 px-1">Developer</p>
+              <div class="rounded-2xl bg-[#1b1f26] border border-white/5 p-3.5 space-y-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-sky-400/20 text-sky-300 flex items-center justify-center font-bold text-xs">LB</div>
+                  <div>
+                    <p class="text-sm font-semibold text-white">levithebutcher</p>
+                    <p class="text-xs text-slate-400">@levithebutcher</p>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-white/5">
+                  <span class="inline-block px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-slate-200 font-medium">GitHub</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- App Card -->
+            <div class="space-y-1.5">
+              <p class="text-xs text-slate-400 px-1">App</p>
+              <div class="rounded-2xl bg-[#1b1f26] border border-white/5 divide-y divide-white/5 text-xs">
+                <div class="p-3.5">
+                  <p class="font-semibold text-white">Privacy Policy</p>
+                  <p class="text-slate-400 mt-0.5">100% offline, no tracking or data collection</p>
+                </div>
+                <div class="p-3.5">
+                  <p class="font-semibold text-white">Permissions</p>
+                  <p class="text-slate-400 mt-0.5">USB Host (OTG) &amp; local file access</p>
+                </div>
+                <div class="p-3.5">
+                  <p class="font-semibold text-white">Share</p>
+                  <p class="text-slate-400 mt-0.5">Share PrintBook with others</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toast" class="hidden absolute top-16 left-5 right-5 z-40 glass-pill rounded-2xl px-4 py-2.5 text-xs text-center text-sky-200"></div>
+      </div>
+    </div>
+
+    <!-- Right: Color Theme Switcher & Architecture Mapping -->
+    <div class="w-full max-w-md space-y-3 text-sm">
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold text-[var(--foreground)]">Color-Wise Theme Options</h2>
+          <span id="side-theme-label" class="text-xs text-[var(--primary)] font-medium">Ocean Glass</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <button onclick="applyTheme('ocean')" class="py-2 px-2.5 rounded-xl border border-[var(--border)] hover:opacity-90 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-sky-400 shrink-0"></span> Ocean
+          </button>
+          <button onclick="applyTheme('emerald')" class="py-2 px-2.5 rounded-xl border border-[var(--border)] hover:opacity-90 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-400 shrink-0"></span> Emerald
+          </button>
+          <button onclick="applyTheme('sunset')" class="py-2 px-2.5 rounded-xl border border-[var(--border)] hover:opacity-90 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-amber-400 shrink-0"></span> Sunset
+          </button>
+          <button onclick="applyTheme('violet')" class="py-2 px-2.5 rounded-xl border border-[var(--border)] hover:opacity-90 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-purple-400 shrink-0"></span> Violet
+          </button>
+          <button onclick="applyTheme('mono')" class="py-2 px-2.5 rounded-xl border border-[var(--border)] hover:opacity-90 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-zinc-400 shrink-0"></span> Mono
+          </button>
+          <button onclick="applyTheme('frost')" class="py-2 px-2.5 rounded-xl border border-[var(--border)] hover:opacity-90 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-slate-200 border border-slate-400 shrink-0"></span> Light Frost
+          </button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-2">
+        <h2 class="text-base font-semibold text-[var(--foreground)]">PrintBook — Repo &amp; UI Mapping</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Click the 4 glassmorphic tabs (<strong>Home</strong>, <strong>Photo</strong>, <strong>ID</strong>, <strong>Print</strong>) and the top-right <strong>Settings gear</strong> inside the phone preview.</p>
+      </div>
+
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-2.5 text-xs">
+        <div class="flex items-start justify-between gap-2">
+          <span class="font-semibold text-[var(--foreground)]">Home Tab</span>
+          <span class="text-[var(--muted-foreground)] text-right">USB OTG status + Recent/Saved files</span>
+        </div>
+        <div class="flex items-start justify-between gap-2 pt-2 border-t border-[var(--border)]">
+          <span class="font-semibold text-[var(--foreground)]">Photo Tab</span>
+          <span class="text-[var(--muted-foreground)] text-right">IDSheet-Studio (BG fill) + ImageToolbox (filters/crop)</span>
+        </div>
+        <div class="flex items-start justify-between gap-2 pt-2 border-t border-[var(--border)]">
+          <span class="font-semibold text-[var(--foreground)]">ID Tab</span>
+          <span class="text-[var(--muted-foreground)] text-right">IDSheet-Studio (Passport/Visa A4 grid)</span>
+        </div>
+        <div class="flex items-start justify-between gap-2 pt-2 border-t border-[var(--border)]">
+          <span class="font-semibold text-[var(--foreground)]">Print Tab</span>
+          <span class="text-[var(--muted-foreground)] text-right">Platen + Epson L3310 ESC/P-R USB OTG</span>
+        </div>
+        <div class="flex items-start justify-between gap-2 pt-2 border-t border-[var(--border)]">
+          <span class="font-semibold text-[var(--foreground)]">Settings &amp; About</span>
+          <span class="text-[var(--muted-foreground)] text-right">Customization + TapDeck-style About card</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const tabs = ['home', 'photo', 'id', 'print'];
+
+    function switchTab(name) {
+      tabs.forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
+        const nav = document.getElementById('nav-' + t);
+        if (t === name) {
+          nav.classList.add('nav-item-active', 'text-white');
+          nav.classList.remove('text-slate-300');
+        } else {
+          nav.classList.remove('nav-item-active', 'text-white');
+          nav.classList.add('text-slate-300');
+        }
+      });
+    }
+
+    function openSettings() {
+      document.getElementById('settings-overlay').classList.remove('hidden');
+    }
+
+    function closeSettings() {
+      document.getElementById('settings-overlay').classList.add('hidden');
+    }
+
+    function openAbout() {
+      document.getElementById('about-overlay').classList.remove('hidden');
+    }
+
+    function closeAbout() {
+      document.getElementById('about-overlay').classList.add('hidden');
+    }
+
+    function setPhotoBg(color, label) {
+      document.getElementById('photo-preview-box').style.background = color;
+      document.getElementById('photo-badge').textContent = label;
+    }
+
+    function setPhotoFilter(filterVal, label) {
+      document.getElementById('photo-svg').style.filter = filterVal;
+      document.getElementById('photo-badge').textContent = label;
+    }
+
+    function renderIdSheet() {
+      const count = parseInt(document.getElementById('id-copies').value, 10);
+      const preset = document.getElementById('id-preset').value;
+      document.getElementById('id-copies-label').textContent = count + ' copies';
+      document.getElementById('id-sheet-meta').textContent = `A4 Sheet • ${count} copies • ${preset}`;
+      const grid = document.getElementById('id-sheet-paper');
+      grid.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'h-11 rounded bg-sky-100 border border-slate-300 flex items-center justify-center';
+        cell.innerHTML = '<div class="w-4 h-5 rounded-sm bg-slate-600/80"></div>';
+        grid.appendChild(cell);
+      }
+    }
+
+    function updatePrintSummary() {
+      const s = document.getElementById('p-size').value;
+      const m = document.getElementById('p-media').value;
+      const q = document.getElementById('p-quality').value;
+      const c = document.getElementById('p-color').value;
+      document.getElementById('print-summary').textContent = `${s} • ${m} • ${q} • ${c}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function simulatePrint() {
+      showToast('Rasterizing ESC/P-R → Sending to Epson L3310 via USB...');
+    }
+
+    const themes = {
+      ocean: {
+        name: 'Ocean Glass', a1: '#38bdf8', a2: '#6366f1', rgb1: '56, 189, 248', rgb2: '99, 102, 241',
+        bg: '#0d1117', text: '#f1f5f9', muted: '#94a3b8',
+        card: 'rgba(255, 255, 255, 0.055)', border: 'rgba(255, 255, 255, 0.1)',
+        pill: 'rgba(24, 28, 38, 0.74)', pillBorder: 'rgba(255, 255, 255, 0.14)',
+        overlay: '#111418', overlayCard: '#1b1f26'
+      },
+      emerald: {
+        name: 'Emerald Mint', a1: '#34d399', a2: '#06b6d4', rgb1: '52, 211, 153', rgb2: '6, 182, 212',
+        bg: '#0a1210', text: '#ecfdf5', muted: '#94a3b8',
+        card: 'rgba(255, 255, 255, 0.055)', border: 'rgba(255, 255, 255, 0.1)',
+        pill: 'rgba(14, 28, 24, 0.76)', pillBorder: 'rgba(52, 211, 153, 0.2)',
+        overlay: '#0e1714', overlayCard: '#162420'
+      },
+      sunset: {
+        name: 'Sunset Amber', a1: '#fbbf24', a2: '#f43f5e', rgb1: '251, 191, 36', rgb2: '244, 63, 94',
+        bg: '#130e12', text: '#fff7ed', muted: '#a8a29e',
+        card: 'rgba(255, 255, 255, 0.06)', border: 'rgba(255, 255, 255, 0.1)',
+        pill: 'rgba(30, 20, 24, 0.78)', pillBorder: 'rgba(251, 191, 36, 0.2)',
+        overlay: '#171115', overlayCard: '#231a20'
+      },
+      violet: {
+        name: 'Royal Violet', a1: '#c084fc', a2: '#ec4899', rgb1: '192, 132, 252', rgb2: '236, 72, 153',
+        bg: '#110d18', text: '#faf5ff', muted: '#a1a1aa',
+        card: 'rgba(255, 255, 255, 0.06)', border: 'rgba(255, 255, 255, 0.11)',
+        pill: 'rgba(26, 18, 38, 0.78)', pillBorder: 'rgba(192, 132, 252, 0.22)',
+        overlay: '#14101c', overlayCard: '#20192b'
+      },
+      mono: {
+        name: 'Monochrome Pro', a1: '#e4e4e7', a2: '#71717a', rgb1: '228, 228, 231', rgb2: '113, 113, 122',
+        bg: '#09090b', text: '#fafafa', muted: '#a1a1aa',
+        card: 'rgba(255, 255, 255, 0.05)', border: 'rgba(255, 255, 255, 0.12)',
+        pill: 'rgba(24, 24, 27, 0.8)', pillBorder: 'rgba(255, 255, 255, 0.18)',
+        overlay: '#09090b', overlayCard: '#18181b'
+      },
+      frost: {
+        name: 'Light Frost', a1: '#0284c7', a2: '#4f46e5', rgb1: '2, 132, 199', rgb2: '79, 70, 229',
+        bg: '#eef2f7', text: '#0f172a', muted: '#475569',
+        card: 'rgba(255, 255, 255, 0.72)', border: 'rgba(15, 23, 42, 0.09)',
+        pill: 'rgba(255, 255, 255, 0.75)', pillBorder: 'rgba(15, 23, 42, 0.12)',
+        overlay: '#f1f5f9', overlayCard: '#ffffff'
+      }
+    };
+
+    function applyTheme(key) {
+      const t = themes[key];
+      if (!t) return;
+      const r = document.documentElement.style;
+      r.setProperty('--pb-accent-1', t.a1);
+      r.setProperty('--pb-accent-2', t.a2);
+      r.setProperty('--pb-accent-rgb', t.rgb1);
+      r.setProperty('--pb-accent2-rgb', t.rgb2);
+      r.setProperty('--pb-phone-bg', t.bg);
+      r.setProperty('--pb-phone-text', t.text);
+      r.setProperty('--pb-phone-muted', t.muted);
+      r.setProperty('--pb-card-bg', t.card);
+      r.setProperty('--pb-card-border', t.border);
+      r.setProperty('--pb-pill-bg', t.pill);
+      r.setProperty('--pb-pill-border', t.pillBorder);
+      r.setProperty('--pb-overlay-bg', t.overlay);
+      r.setProperty('--pb-overlay-card', t.overlayCard);
+      document.getElementById('settings-theme-name').textContent = t.name;
+      document.getElementById('side-theme-label').textContent = t.name;
+    }
+
+    renderIdSheet();
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+package io.github.zsozso01.platen.route.usb
+
+import io.github.zsozso01.platen.core.engine.ByteChannel
+import io.github.zsozso01.platen.core.engine.CancelToken
+import io.github.zsozso01.platen.core.engine.JobProtocol
+import io.github.zsozso01.platen.core.engine.JobSubmission
+import io.github.zsozso01.platen.core.engine.PrinterProbe
+import io.github.zsozso01.platen.core.model.DocumentFormat
+import io.github.zsozso01.platen.core.model.JobEvent
+import io.github.zsozso01.platen.core.model.PrintFailure
+import io.github.zsozso01.platen.core.model.PrinterState
+import io.github.zsozso01.platen.protocol.escpr.EscprProfile
+import io.github.zsozso01.platen.protocol.ieee1284.Ieee1284DeviceId
+import io.github.zsozso01.platen.protocol.ieee1284.PrinterLanguage
+import java.io.FileInputStream
+import java.io.IOException
+
+/**
+ * Job protocol for Epson EcoTank / Inkjet printers that speak **ESC/P-R** over a classic USB
+ * printer-class bulk endpoint (such as the Epson L3310).
+ *
+ * Unlike PJL or IPP-over-USB printers, ESC/P-R models do not accept `@PJL` queries, so probing
+ * relies on the IEEE 1284 Device ID string and seeds conservative capabilities via [EscprProfile].
+ */
+public class EscprJobProtocol(
+    private val open: () -> ByteChannel,
+    private val deviceId: () -> String? = { null },
+    private val fallbackName: String? = null,
+    private val ioFailure: (IOException) -> PrintFailure = { PrintFailure.UsbProblem(it.message ?: "USB write failed", it) },
+    private val trace: (String) -> Unit = {},
+) : JobProtocol {
+    override val id: String = "escpr"
+
+    @Throws(IOException::class)
+    override fun probe(): PrinterProbe {
+        val raw = deviceId()
+        val parsed = raw?.let { Ieee1284DeviceId.parse(it) }
+        val reportedEscpr = parsed?.languages?.contains(PrinterLanguage.ESCP) == true
+        trace("escpr: deviceId=${raw ?: "unavailable"} reportedEscpr=$reportedEscpr")
+        return PrinterProbe(
+            capabilities = EscprProfile.capabilities(deviceIdReportedEscpr = reportedEscpr),
+            state = PrinterState.UNKNOWN,
+            issues = emptyList(),
+            makeAndModel = parsed?.displayName ?: fallbackName,
+        )
+    }
+
+    override fun submit(submission: JobSubmission, cancel: CancelToken, listener: (JobEvent) -> Unit) {
+        if (submission.format != DocumentFormat.ESCPR) {
+            listener(JobEvent.Failed(PrintFailure.Rejected("ESC/P-R route expected ${DocumentFormat.ESCPR.mime}, got ${submission.format.mime}")))
+            return
+        }
+        val total = submission.payload.length()
+        try {
+            open().use { channel ->
+                cancel.onCancel { runCatching { channel.close() } }
+                val buffer = ByteArray(CHUNK_SIZE)
+                var sent = 0L
+                FileInputStream(submission.payload).use { input ->
+                    while (true) {
+                        if (cancel.isCancelled) {
+                            listener(JobEvent.Canceled)
+                            return
+                        }
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        channel.write(buffer, 0, read)
+                        sent += read
+                        listener(JobEvent.Sending(sent, total))
+                    }
+                }
+                trace("escpr: sent $sent bytes over USB")
+                listener(JobEvent.Completed)
+            }
+        } catch (e: IOException) {
+            if (cancel.isCancelled) {
+                listener(JobEvent.Canceled)
+            } else {
+                trace("escpr: write failed: ${e.message}")
+                listener(JobEvent.Failed(ioFailure(e)))
+            }
+        }
+    }
+
+    private companion object {
+        const val CHUNK_SIZE = 16 * 1024
+    }
+}
