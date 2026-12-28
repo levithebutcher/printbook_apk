@@ -10,7 +10,7 @@ import java.io.File
 
 @Serializable
 data class PrintBookPrefs(
-    val themeKey: String = PrintBookThemeId.OCEAN.name,
+    val themeKey: String = PrintBookThemeId.MONO.name,
     val glassmorphicNav: Boolean = true,
     val autoSaveRecent: Boolean = true,
 ) {

@@ -21,7 +21,7 @@ enum class PrintBookThemeId(val displayName: String) {
     ;
 
     companion object {
-        fun fromKey(key: String?): PrintBookThemeId = entries.firstOrNull { it.name.equals(key, ignoreCase = true) } ?: OCEAN
+        fun fromKey(key: String?): PrintBookThemeId = entries.firstOrNull { it.name.equals(key, ignoreCase = true) } ?: MONO
     }
 }
 
@@ -142,11 +142,11 @@ fun paletteFor(id: PrintBookThemeId): PrintBookPalette = when (id) {
     )
 }
 
-val LocalPrintBookPalette = staticCompositionLocalOf { paletteFor(PrintBookThemeId.OCEAN) }
+val LocalPrintBookPalette = staticCompositionLocalOf { paletteFor(PrintBookThemeId.MONO) }
 
 @Composable
 fun PrintBookTheme(
-    themeId: PrintBookThemeId = PrintBookThemeId.OCEAN,
+    themeId: PrintBookThemeId = PrintBookThemeId.MONO,
     content: @Composable () -> Unit,
 ) {
     val palette = paletteFor(themeId)
@@ -200,7 +200,7 @@ fun PlatenTheme(
     content: @Composable () -> Unit,
 ) {
     PrintBookTheme(
-        themeId = if (darkTheme) PrintBookThemeId.OCEAN else PrintBookThemeId.FROST,
+        themeId = if (darkTheme) PrintBookThemeId.MONO else PrintBookThemeId.FROST,
         content = content,
     )
 }

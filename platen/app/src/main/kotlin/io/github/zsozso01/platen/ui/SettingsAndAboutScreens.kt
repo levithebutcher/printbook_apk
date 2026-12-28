@@ -1,5 +1,6 @@
 package io.github.zsozso01.platen.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,18 +31,26 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import io.github.zsozso01.platen.R
 import io.github.zsozso01.platen.data.PrintBookPrefs
 import io.github.zsozso01.platen.ui.theme.LocalPrintBookPalette
 import io.github.zsozso01.platen.ui.theme.PrintBookThemeId
 import io.github.zsozso01.platen.ui.theme.paletteFor
+
+private const val REPO_URL = "https://github.com/levithebutcher/printbook_apk"
 
 /**
  * Dedicated Settings screen (ONLY Settings; About is a separate sub-screen reached via Info -> About).
@@ -209,17 +218,23 @@ fun PrintBookSettingsScreen(
     }
 }
 
+private enum class AboutDialogKind { PRIVACY, PERMISSIONS, SHARE }
+
 /**
- * Separate About screen matching the user's TapDeck screenshot layout.
+ * Separate symmetric About screen with bundled GitHub avatar, Developer card GitHub/Email actions,
+ * and detailed popup cards for Privacy Policy, Permissions, and Share (Repo link + APK file).
  */
 @Composable
 fun PrintBookAboutScreen(
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onSendEmail: () -> Unit,
-    onShareApp: () -> Unit,
+    onShareRepo: () -> Unit,
+    onShareApk: () -> Unit,
 ) {
     val p = LocalPrintBookPalette.current
+    var activeDialog by remember { mutableStateOf<AboutDialogKind?>(null) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -242,98 +257,203 @@ fun PrintBookAboutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = 16.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            // Hero header (exact TapDeck style)
+            // Symmetric clean hero header (Icon -> App Name -> Version)
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(20.dp))
                         .background(p.activePillBrush)
-                        .border(1.dp, p.accent1.copy(alpha = 0.4f), RoundedCornerShape(18.dp)),
+                        .border(1.dp, p.accent1.copy(alpha = 0.42f), RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("PB", color = p.accent1, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("PB", color = p.accent1, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("PrintBook", color = p.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Version 1.0.0", color = p.textMuted, fontSize = 13.sp)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(top = 6.dp),
-                ) {
-                    PillButton("GitHub") { onOpenUrl("https://github.com/levithebutcher") }
-                    PillButton("Email", onClick = onSendEmail)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("PrintBook", color = p.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("Version 1.0.0", color = p.textMuted, fontSize = 13.sp)
                 }
             }
 
-            // Developer card (exact TapDeck layout)
+            // Developer card with bundled GitHub avatar + symmetric GitHub & Email buttons
             SettingsSection(title = "Developer") {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
+                        Image(
+                            painter = painterResource(R.drawable.dev_avatar),
+                            contentDescription = "levithebutcher avatar",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(p.accent1.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("LB", color = p.accent1, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("levithebutcher", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                .border(1.5.dp, p.accent1.copy(alpha = 0.45f), CircleShape),
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("levithebutcher", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Text("@levithebutcher", color = p.textMuted, fontSize = 12.sp)
                         }
                     }
                     HorizontalDivider(color = p.glassBorder)
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(p.glassCard)
-                            .border(1.dp, p.glassBorder, CircleShape)
-                            .clickable { onOpenUrl("https://github.com/levithebutcher") }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("GitHub", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        ActionPillButton(
+                            label = "GitHub",
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenUrl(REPO_URL) },
+                        )
+                        ActionPillButton(
+                            label = "Email",
+                            modifier = Modifier.weight(1f),
+                            onClick = onSendEmail,
+                        )
                     }
                 }
             }
 
-            // App card (exact TapDeck layout)
+            // App card (each row opens a detailed popup card)
             SettingsSection(title = "App") {
                 Column(Modifier.fillMaxWidth()) {
-                    AboutInfoRow("Privacy Policy", "100% offline, no tracking or data collection")
+                    AboutInfoRow(
+                        title = "Privacy Policy",
+                        subtitle = "100% offline, no tracking or data collection",
+                        onClick = { activeDialog = AboutDialogKind.PRIVACY },
+                    )
                     HorizontalDivider(color = p.glassBorder)
-                    AboutInfoRow("Permissions", "USB Host (OTG) & local file access")
+                    AboutInfoRow(
+                        title = "Permissions",
+                        subtitle = "USB Host (OTG) & local file access",
+                        onClick = { activeDialog = AboutDialogKind.PERMISSIONS },
+                    )
                     HorizontalDivider(color = p.glassBorder)
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onShareApp).padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { activeDialog = AboutDialogKind.SHARE }
+                            .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, tint = p.accent1, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(14.dp))
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text("Share", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Share PrintBook with others", color = p.textMuted, fontSize = 12.sp)
+                            Text("Share repo link or APK file", color = p.textMuted, fontSize = 12.sp)
                         }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = p.textMuted)
                     }
                 }
             }
+        }
+    }
 
+    when (activeDialog) {
+        AboutDialogKind.PRIVACY -> PopupCard(
+            title = "Privacy Policy",
+            onDismiss = { activeDialog = null },
+        ) {
+            PopupDetailItem("100% Offline Processing", "Your PDFs, photos, and ID sheets are processed strictly on this device and sent directly to your printer.")
+            PopupDetailItem("No Tracking or Accounts", "PrintBook contains no ads, no analytics, no telemetry, and requires no sign-in or cloud account.")
+            PopupDetailItem("Local Storage Only", "Preferences, saved printers, and recent file entries stay inside private app JSON files (printbook_prefs.json, printers.json, recent_files.json).")
+            PopupDetailItem("Optional Network Access", "Network sockets are only used when you manually discover or print to a Wi-Fi IPP printer on your local LAN.")
+        }
+
+        AboutDialogKind.PERMISSIONS -> PopupCard(
+            title = "Permissions",
+            onDismiss = { activeDialog = null },
+        ) {
+            PopupDetailItem("USB Host (OTG)", "Required to detect and stream ESC/P-R or IPP-over-USB print jobs to your connected printer (e.g., Epson L3310).")
+            PopupDetailItem("Document & Photo Picker (SAF)", "Grants temporary read access only to the specific PDF or image you choose.")
+            PopupDetailItem("Notifications (Optional)", "Shows live print progress while sending pages; printing still works if denied.")
+            PopupDetailItem("Connected Device Service", "Keeps an active USB print job running reliably if your screen turns off.")
+            PopupDetailItem("Wi-Fi & Multicast (Optional)", "Used solely for finding local network IPP printers via mDNS.")
+        }
+
+        AboutDialogKind.SHARE -> PopupCard(
+            title = "Share PrintBook",
+            onDismiss = { activeDialog = null },
+        ) {
             Text(
-                text = "Open-source credits: Platen (Apache-2.0) • IDSheet-Studio (MIT) • ImageToolbox (Apache-2.0) • epson-inkjet-printer-escpr reference (GPL-2.0)",
+                text = "Choose how you want to share PrintBook with others:",
                 color = p.textMuted,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                fontSize = 12.sp,
+            )
+            ActionPillButton(
+                label = "Share Repo Link",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    activeDialog = null
+                    onShareRepo()
+                },
+            )
+            ActionPillButton(
+                label = "Share APK File",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    activeDialog = null
+                    onShareApk()
+                },
             )
         }
+
+        null -> Unit
+    }
+}
+
+@Composable
+private fun PopupCard(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val p = LocalPrintBookPalette.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(p.surfaceElevated)
+                .border(1.dp, p.glassBorder, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(title, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            HorizontalDivider(color = p.glassBorder)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                content()
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .clip(CircleShape)
+                    .background(p.glassCard)
+                    .border(1.dp, p.glassBorder, CircleShape)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 20.dp, vertical = 9.dp),
+            ) {
+                Text("Close", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PopupDetailItem(heading: String, body: String) {
+    val p = LocalPrintBookPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(heading, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(body, color = p.textMuted, fontSize = 12.sp, lineHeight = 17.sp)
     }
 }
 
@@ -355,26 +475,44 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PillButton(label: String, onClick: () -> Unit) {
+private fun ActionPillButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val p = LocalPrintBookPalette.current
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(CircleShape)
-            .background(p.accent1.copy(alpha = 0.16f))
+            .background(p.accent1.copy(alpha = 0.14f))
             .border(1.dp, p.accent1.copy(alpha = 0.34f), CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = p.accent1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun AboutInfoRow(title: String, subtitle: String) {
+private fun AboutInfoRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
     val p = LocalPrintBookPalette.current
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Text(title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(2.dp))
-        Text(subtitle, color = p.textMuted, fontSize = 12.sp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, color = p.textMuted, fontSize = 12.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = p.textMuted)
     }
 }

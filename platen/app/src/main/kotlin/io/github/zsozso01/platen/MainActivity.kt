@@ -14,11 +14,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,15 +158,30 @@ private fun PrintBookApp(
 
     val sendEmail: () -> Unit = {
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@printbook.local")))
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:modernboy709@gmail.com")))
         }
     }
 
-    val shareApp: () -> Unit = {
+    val shareRepo: () -> Unit = {
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "PrintBook — offline Android photo, ID sheet & Epson L3310 USB printing app.")
-        context.startActivity(Intent.createChooser(send, "Share PrintBook"))
+            .putExtra(Intent.EXTRA_TEXT, "PrintBook — offline Android photo, ID sheet & Epson L3310 USB printing app:\nhttps://github.com/levithebutcher/printbook_apk")
+        context.startActivity(Intent.createChooser(send, "Share Repo Link"))
+    }
+
+    val shareApk: () -> Unit = {
+        runCatching {
+            val source = File(context.applicationInfo.sourceDir)
+            val dir = File(context.cacheDir, "shared_apk").apply { mkdirs() }
+            val copy = File(dir, "PrintBook-1.0.0.apk")
+            source.copyTo(copy, overwrite = true)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copy)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("application/vnd.android.package-archive")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(send, "Share PrintBook APK"))
+        }
     }
 
     var activeTab by rememberSaveable { mutableStateOf(PrintBookTab.HOME) }
@@ -183,49 +206,26 @@ private fun PrintBookApp(
     }
 
     val currentSession = session
-    when {
-        currentSession != null -> {
-            BackHandler { vm.closeSession() }
-            val state by currentSession.state.collectAsStateWithLifecycle()
-            PrintScreen(
-                state = state,
-                session = currentSession,
-                jobRunning = job?.isRunning == true,
-                onBack = vm::closeSession,
-                onPrint = {
-                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                        pendingPrint = true
-                        notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        currentSession.print()
-                    }
-                },
-            )
-        }
-        showAbout -> {
-            BackHandler { showAbout = false }
-            PrintBookAboutScreen(
-                onBack = { showAbout = false },
-                onOpenUrl = openUrl,
-                onSendEmail = sendEmail,
-                onShareApp = shareApp,
-            )
-        }
-        showSettings -> {
-            BackHandler { showSettings = false }
-            PrintBookSettingsScreen(
-                prefs = prefs,
-                onBack = { showSettings = false },
-                onSelectTheme = vm::setTheme,
-                onToggleGlass = vm::setGlassmorphicNav,
-                onToggleAutoSave = vm::setAutoSaveRecent,
-                onShareDiagnostics = shareDiagnostics,
-                onClearRecents = vm::clearRecentFiles,
-                onOpenAbout = { showAbout = true },
-            )
-        }
-        else -> {
-            val p = LocalPrintBookPalette.current
+    if (currentSession != null) {
+        BackHandler { vm.closeSession() }
+        val state by currentSession.state.collectAsStateWithLifecycle()
+        PrintScreen(
+            state = state,
+            session = currentSession,
+            jobRunning = job?.isRunning == true,
+            onBack = vm::closeSession,
+            onPrint = {
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    pendingPrint = true
+                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    currentSession.print()
+                }
+            },
+        )
+    } else {
+        val p = LocalPrintBookPalette.current
+        Box(modifier = Modifier.fillMaxSize()) {
             GlassBackdrop {
                 Column(
                     modifier = Modifier
@@ -264,9 +264,25 @@ private fun PrintBookApp(
                         }
                     }
 
-                    // Active tab content
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        when (activeTab) {
+                    // Direction-aware smooth animated tab transitions
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            val forward = targetState.ordinal > initialState.ordinal
+                            val spec = tween<androidx.compose.ui.unit.IntOffset>(260, easing = FastOutSlowInEasing)
+                            val fadeSpec = tween<Float>(220, easing = FastOutSlowInEasing)
+                            if (forward) {
+                                (slideInHorizontally(spec) { it / 7 } + fadeIn(fadeSpec)) togetherWith
+                                    (slideOutHorizontally(spec) { -it / 10 } + fadeOut(fadeSpec))
+                            } else {
+                                (slideInHorizontally(spec) { -it / 7 } + fadeIn(fadeSpec)) togetherWith
+                                    (slideOutHorizontally(spec) { it / 10 } + fadeOut(fadeSpec))
+                            }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        label = "tab-content",
+                    ) { tab ->
+                        when (tab) {
                             PrintBookTab.HOME -> PrintBookHomeTab(
                                 printers = printers,
                                 statuses = statuses,
@@ -311,12 +327,47 @@ private fun PrintBookApp(
                     }
                 }
 
-                // Floating glassmorphic iOS-style pill bottom navigation bar
+                // Floating liquid glass pill bottom navigation bar with thumb drag
                 GlassBottomNavBar(
                     selectedTab = activeTab,
                     glassEnabled = prefs.glassmorphicNav,
                     onSelect = { activeTab = it },
                     modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+
+            // Slide push/pop transition for Settings overlay
+            AnimatedVisibility(
+                visible = showSettings,
+                enter = slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+                exit = slideOutHorizontally(tween(250, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(180)),
+            ) {
+                BackHandler(enabled = showSettings && !showAbout) { showSettings = false }
+                PrintBookSettingsScreen(
+                    prefs = prefs,
+                    onBack = { showSettings = false },
+                    onSelectTheme = vm::setTheme,
+                    onToggleGlass = vm::setGlassmorphicNav,
+                    onToggleAutoSave = vm::setAutoSaveRecent,
+                    onShareDiagnostics = shareDiagnostics,
+                    onClearRecents = vm::clearRecentFiles,
+                    onOpenAbout = { showAbout = true },
+                )
+            }
+
+            // Slide push/pop transition for About overlay (nested inside Settings)
+            AnimatedVisibility(
+                visible = showAbout,
+                enter = slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+                exit = slideOutHorizontally(tween(250, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(180)),
+            ) {
+                BackHandler(enabled = showAbout) { showAbout = false }
+                PrintBookAboutScreen(
+                    onBack = { showAbout = false },
+                    onOpenUrl = openUrl,
+                    onSendEmail = sendEmail,
+                    onShareRepo = shareRepo,
+                    onShareApk = shareApk,
                 )
             }
         }

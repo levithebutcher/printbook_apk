@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Temporary copy of the installed APK created on demand when the user taps Share APK File. -->
+    <cache-path name="shared_apk" path="shared_apk/" />
+</paths>
