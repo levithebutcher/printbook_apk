@@ -2,4 +2,8 @@
 <paths>
     <!-- Temporary copy of the installed APK created on demand when the user taps Share APK File. -->
     <cache-path name="shared_apk" path="shared_apk/" />
+    <!-- Temporary photo written by the system camera when using Photo tab -> Camera. -->
+    <cache-path name="camera_photos" path="camera_photos/" />
+    <!-- Saved exact-size PDF sheets exported from Photo tab. -->
+    <files-path name="exports" path="exports/" />
 </paths>

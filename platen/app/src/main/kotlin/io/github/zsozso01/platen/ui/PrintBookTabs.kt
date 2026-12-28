@@ -292,7 +292,8 @@ fun PrintBookPhotoTab(onPickImageToPrint: () -> Unit) {
 }
 
 /**
- * Tab 3: ID — Phase 1 shell mapped to `riyadmondol2006/IDSheet-Studio` (Phase 2).
+ * Tab 3: ID — Phase 1/2 placeholder updated for the user's confirmed Phase 3 role:
+ * Aadhaar / PAN / Voter ID / Driving License front+back card resize & A4 copy sheet.
  */
 @Composable
 fun PrintBookIdTab(onPickPhotoToPrint: () -> Unit) {
@@ -304,11 +305,11 @@ fun PrintBookIdTab(onPickPhotoToPrint: () -> Unit) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("ID & Passport Sheet", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("IDSheet-Studio engine • Exact-size A4 / 4×6\" grid", color = p.textMuted, fontSize = 12.sp)
+                Text("ID Card Studio", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Aadhaar, PAN & card copy layout • Phase 3", color = p.textMuted, fontSize = 12.sp)
             }
         }
-        // Mini visual preview of a 6-up passport sheet
+        // Mini visual preview of front + back ID card on A4 sheet
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -322,35 +323,35 @@ fun PrintBookIdTab(onPickPhotoToPrint: () -> Unit) {
                             .height(186.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color.White)
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        repeat(2) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                repeat(3) {
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(Color(0xFFDBEAFE))
-                                            .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(3.dp)),
-                                    )
-                                }
+                        repeat(2) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFE5E7EB))
+                                    .border(1.dp, Color(0xFF9CA3AF), RoundedCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(if (idx == 0) "Front" else "Back", color = Color(0xFF475569), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    Text("A4 Sheet • 35×45 mm Passport • Phase 2", color = p.textMuted, fontSize = 12.sp)
+                    Text("A4 Sheet • 85.6×54 mm Card Size • Phase 3", color = p.textMuted, fontSize = 12.sp)
                 }
             }
         }
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Coming in Phase 2 (MIT • IDSheet-Studio)", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("• Background removal + White / Blue / Red fill", color = p.textMuted, fontSize = 12.sp)
-                    Text("• Presets: India/EU 35×45 mm, US 2×2\", Stamp 20×25 mm", color = p.textMuted, fontSize = 12.sp)
-                    Text("• Exact-size PDF export + direct L3310 printing", color = p.textMuted, fontSize = 12.sp)
+                    Text("Coming in Phase 3", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("• Front + Back Aadhaar / PAN / Voter ID on one A4 page", color = p.textMuted, fontSize = 12.sp)
+                    Text("• 4-corner perspective crop & straighten", color = p.textMuted, fontSize = 12.sp)
+                    Text("• Doc Sharp / B&W photocopy cleanup filters", color = p.textMuted, fontSize = 12.sp)
                 }
             }
         }

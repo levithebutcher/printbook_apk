@@ -73,7 +73,7 @@ import io.github.zsozso01.platen.ui.OpenResult
 import io.github.zsozso01.platen.ui.PrintBookAboutScreen
 import io.github.zsozso01.platen.ui.PrintBookHomeTab
 import io.github.zsozso01.platen.ui.PrintBookIdTab
-import io.github.zsozso01.platen.ui.PrintBookPhotoTab
+import io.github.zsozso01.platen.ui.PrintBookPhotoStudioTab
 import io.github.zsozso01.platen.ui.PrintBookPrintTab
 import io.github.zsozso01.platen.ui.PrintBookSettingsScreen
 import io.github.zsozso01.platen.ui.PrintBookTab
@@ -191,7 +191,6 @@ private fun PrintBookApp(
     var pendingPrint by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onOpen(uri) }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onOpen(uri) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (pendingPrint) {
             pendingPrint = false
@@ -292,14 +291,15 @@ private fun PrintBookApp(
                                 onRemoveRecent = { vm.removeRecentFile(it.uriString) },
                                 onPickDocument = { picker.launch(arrayOf("application/pdf", "image/*")) },
                             )
-                            PrintBookTab.PHOTO -> PrintBookPhotoTab(
-                                onPickImageToPrint = {
-                                    if (printers.isEmpty()) {
-                                        activeTab = PrintBookTab.PRINT
-                                        showAdd = true
-                                    } else {
-                                        imagePicker.launch(arrayOf("image/*"))
-                                    }
+                            PrintBookTab.PHOTO -> PrintBookPhotoStudioTab(
+                                onPdfSaved = { file, summary ->
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    vm.recordSavedExport(uri, file.name, summary, kind = "IMG")
+                                },
+                                onPrintPdf = { file, summary ->
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    vm.recordSavedExport(uri, file.name, summary, kind = "IMG")
+                                    onOpen(uri)
                                 },
                             )
                             PrintBookTab.ID -> PrintBookIdTab(

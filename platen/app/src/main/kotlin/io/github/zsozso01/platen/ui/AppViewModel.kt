@@ -272,6 +272,18 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         container.recentFilesStore.clear()
     }
 
+    fun recordSavedExport(uri: Uri, name: String, subtitle: String, kind: String = "PDF") {
+        container.recentFilesStore.record(
+            RecentFile(
+                uriString = uri.toString(),
+                name = name,
+                kind = kind,
+                subtitle = subtitle,
+                timestampMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
     fun cancelJob() = container.jobManager.cancel()
 
     fun confirmReloaded() = container.jobManager.confirmReloaded()
