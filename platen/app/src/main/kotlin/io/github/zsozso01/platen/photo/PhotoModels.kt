@@ -30,9 +30,26 @@ enum class CropAspectPreset(val label: String, val ratio: Float?) {
 }
 
 enum class LabelSizePreset(val label: String, val scale: Float) {
-    SMALL("Small", 0.78f),
+    SMALL("Small", 0.80f),
     MEDIUM("Medium", 1.0f),
     LARGE("Large", 1.22f),
+}
+
+enum class TextStripMode(val label: String) {
+    OVERLAY("Overlay"),
+    BELOW("Below"),
+}
+
+enum class TextBgPreset(val label: String, val rgb: Int, val swatch: Color) {
+    WHITE("White", 0xFFFFFF, Color(0xFFFFFFFF)),
+    CREAM("Cream", 0xFFF7E7, Color(0xFFFFF7E7)),
+    BLACK("Black", 0x111827, Color(0xFF111827)),
+}
+
+enum class TextColorPreset(val label: String, val colorInt: Int, val swatch: Color) {
+    BLACK("Black", 0xFF000000.toInt(), Color(0xFF000000)),
+    NAVY("Navy", 0xFF0F2957.toInt(), Color(0xFF0F2957)),
+    WHITE("White", 0xFFFFFFFF.toInt(), Color(0xFFFFFFFF)),
 }
 
 enum class PhotoBgPreset(val label: String, val colorInt: Int?, val swatch: Color?) {
@@ -66,30 +83,92 @@ data class NormalizedCropRect(
 }
 
 data class PhotoEditState(
+    // BG
     val bg: PhotoBgPreset = PhotoBgPreset.ORIGINAL,
+    // Adjust (Filters + Sliders)
     val filter: PhotoFilterPreset = PhotoFilterPreset.ORIGINAL,
-    // Expanded Adjust controls
-    val exposure: Float = 0f, // -0.5 .. +0.5
-    val brightness: Float = 0f, // -0.4 .. +0.4
-    val contrast: Float = 1f, // 0.65 .. 1.55
-    val shadows: Float = 0f, // 0.0 .. 1.0 (lifts dark regions)
-    val saturation: Float = 1f, // 0.0 .. 1.8
-    val warmth: Float = 0f, // -1.0 (cool) .. +1.0 (warm)
-    val tint: Float = 0f, // -1.0 (green) .. +1.0 (magenta)
-    val sharpness: Float = 0f, // 0.0 .. 1.0
-    // Transform controls (in Crop tab)
+    val exposure: Float = 0f,
+    val brightness: Float = 0f,
+    val contrast: Float = 1f,
+    val shadows: Float = 0f,
+    val saturation: Float = 1f,
+    val warmth: Float = 0f,
+    val tint: Float = 0f,
+    val sharpness: Float = 0f,
+    // Crop & Transform
     val rotationDeg: Int = 0, // 0, 90, 180, 270
+    val straightenDeg: Float = 0f, // -45 .. +45
     val flipHorizontal: Boolean = false,
+    val flipVertical: Boolean = false,
     val cropRect: NormalizedCropRect = NormalizedCropRect(),
-    // Optional Name & DOB / Date strip (in Text tab, OFF by default)
+    // Text (optional Name & DOB / Date strip — Overlay default so photo isn't squished)
     val showLabelStrip: Boolean = false,
+    val labelMode: TextStripMode = TextStripMode.OVERLAY,
     val labelName: String = "",
     val labelDate: String = "",
+    val labelBg: TextBgPreset = TextBgPreset.WHITE,
+    val labelTextColor: TextColorPreset = TextColorPreset.BLACK,
+    val labelOpacity: Float = 0.92f, // 0.35 .. 1.0
+    val labelHeightFactor: Float = 1.0f, // 0.7 .. 1.45
+    val labelDivider: Boolean = true,
     val labelSize: LabelSizePreset = LabelSizePreset.MEDIUM,
     val labelUppercase: Boolean = true,
     val labelBold: Boolean = true,
 ) {
-    val isDefault: Boolean get() = this == PhotoEditState()
+    val isCropDefault: Boolean
+        get() = rotationDeg == 0 && straightenDeg == 0f && !flipHorizontal && !flipVertical && cropRect.isFull
+
+    val isBgDefault: Boolean
+        get() = bg == PhotoBgPreset.ORIGINAL
+
+    val isAdjustDefault: Boolean
+        get() = filter == PhotoFilterPreset.ORIGINAL &&
+            exposure == 0f && brightness == 0f && contrast == 1f &&
+            shadows == 0f && saturation == 1f && warmth == 0f && tint == 0f && sharpness == 0f
+
+    val isTextDefault: Boolean
+        get() = !showLabelStrip && labelName.isEmpty() && labelDate.isEmpty() &&
+            labelMode == TextStripMode.OVERLAY && labelBg == TextBgPreset.WHITE &&
+            labelTextColor == TextColorPreset.BLACK && labelOpacity == 0.92f &&
+            labelHeightFactor == 1.0f && labelDivider &&
+            labelSize == LabelSizePreset.MEDIUM && labelUppercase && labelBold
+
+    fun resetCrop(): PhotoEditState = copy(
+        rotationDeg = 0,
+        straightenDeg = 0f,
+        flipHorizontal = false,
+        flipVertical = false,
+        cropRect = NormalizedCropRect(),
+    )
+
+    fun resetBg(): PhotoEditState = copy(bg = PhotoBgPreset.ORIGINAL)
+
+    fun resetAdjust(): PhotoEditState = copy(
+        filter = PhotoFilterPreset.ORIGINAL,
+        exposure = 0f,
+        brightness = 0f,
+        contrast = 1f,
+        shadows = 0f,
+        saturation = 1f,
+        warmth = 0f,
+        tint = 0f,
+        sharpness = 0f,
+    )
+
+    fun resetText(): PhotoEditState = copy(
+        showLabelStrip = false,
+        labelMode = TextStripMode.OVERLAY,
+        labelName = "",
+        labelDate = "",
+        labelBg = TextBgPreset.WHITE,
+        labelTextColor = TextColorPreset.BLACK,
+        labelOpacity = 0.92f,
+        labelHeightFactor = 1.0f,
+        labelDivider = true,
+        labelSize = LabelSizePreset.MEDIUM,
+        labelUppercase = true,
+        labelBold = true,
+    )
 }
 
 data class SheetRectMm(val x: Double, val y: Double, val width: Double, val height: Double, val rotated: Boolean)

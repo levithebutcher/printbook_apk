@@ -4,6 +4,8 @@
     <cache-path name="shared_apk" path="shared_apk/" />
     <!-- Temporary photo written by the system camera when using Photo tab -> Camera. -->
     <cache-path name="camera_photos" path="camera_photos/" />
+    <!-- Temporary photo handed to an external editor app via ACTION_EDIT. -->
+    <cache-path name="external_edit" path="external_edit/" />
     <!-- Saved exact-size PDF sheets exported from Photo tab. -->
     <files-path name="exports" path="exports/" />
 </paths>
