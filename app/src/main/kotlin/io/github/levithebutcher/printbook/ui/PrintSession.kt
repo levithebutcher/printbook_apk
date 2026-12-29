@@ -14,12 +14,18 @@ import io.github.levithebutcher.printbook.core.layout.LayoutPlan
 import io.github.levithebutcher.printbook.core.layout.LayoutPlanner
 import io.github.levithebutcher.printbook.core.layout.SheetFaces
 import io.github.levithebutcher.printbook.core.model.MediaSize
+import io.github.levithebutcher.printbook.core.model.MediaType
+import io.github.levithebutcher.printbook.core.model.Orientation
 import io.github.levithebutcher.printbook.core.model.PageSelection
 import io.github.levithebutcher.printbook.core.model.PrintSettings
 import io.github.levithebutcher.printbook.core.model.PrinterCapabilities
 import io.github.levithebutcher.printbook.core.model.PrinterIssue
 import io.github.levithebutcher.printbook.core.model.PrinterState
+import io.github.levithebutcher.printbook.core.model.Quality
 import io.github.levithebutcher.printbook.core.model.Scaling
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import io.github.levithebutcher.printbook.data.SavedPrinter
 import io.github.levithebutcher.printbook.job.RefCountedDocument
 import io.github.levithebutcher.printbook.job.asSource
@@ -74,6 +80,8 @@ data class PrintUiState(
     val previewFront: Bitmap? = null,
     /** Null when the back is blank, not two-sided, or still being drawn. */
     val previewBack: Bitmap? = null,
+    /** Friendly badge shown when the document page size matched a printer paper automatically. */
+    val autoDetectedLabel: String? = null,
 )
 
 /** What the preview shows: the sheets of one copy in print order, with the pages on each face. */
@@ -184,6 +192,8 @@ class PrintSession(
 
     // --- work -------------------------------------------------------------------------------------
 
+    private var autoMatchedOnce = false
+
     private fun loadCapabilities(printer: SavedPrinter) {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -192,14 +202,80 @@ class PrintSession(
                 }
             }
             if (_state.value.printer?.id != printer.id) return@launch // the user picked another one meanwhile
-            _state.update {
-                it.copy(
-                    caps = result.fold(
-                        onSuccess = { p -> CapsState.Ready(p.capabilities, p.state, p.issues, p.makeAndModel) },
-                        onFailure = { e -> CapsState.Failed(e.message ?: e.javaClass.simpleName) },
-                    ),
+            _state.update { s ->
+                result.fold(
+                    onSuccess = { p ->
+                        val ready = CapsState.Ready(p.capabilities, p.state, p.issues, p.makeAndModel)
+                        if (!autoMatchedOnce && document.pdf != null && s.settings.paper == null) {
+                            autoMatchedOnce = true
+                            val auto = autoMatchSettings(p.capabilities, s.settings)
+                            if (auto != null) {
+                                return@fold s.copy(caps = ready, settings = auto.first, autoDetectedLabel = auto.second)
+                            }
+                        }
+                        s.copy(caps = ready)
+                    },
+                    onFailure = { e -> s.copy(caps = CapsState.Failed(e.message ?: e.javaClass.simpleName)) },
                 )
             }
+        }
+    }
+
+    /** Matches page-1 physical PDF dimensions (in mm) to the closest paper supported by the printer. */
+    private fun autoMatchSettings(caps: PrinterCapabilities, current: PrintSettings): Pair<PrintSettings, String>? {
+        val sizes = caps.mediaSizes
+        if (sizes.isEmpty()) return null
+        val geom = runCatching { document.pageGeometry(0) }.getOrNull() ?: return null
+        val wMm = geom.widthPoints * 25.4 / 72.0
+        val hMm = geom.heightPoints * 25.4 / 72.0
+        val docShort = min(wMm, hMm)
+        val docLong = max(wMm, hMm)
+
+        var best: MediaSize? = null
+        var bestDiff = Double.MAX_VALUE
+        for (m in sizes) {
+            val mShort = min(m.widthMm, m.heightMm)
+            val mLong = max(m.widthMm, m.heightMm)
+            val diff = max(abs(docShort - mShort), abs(docLong - mLong))
+            if (diff < bestDiff) {
+                bestDiff = diff
+                best = m
+            }
+        }
+        val matched = best ?: return null
+        if (bestDiff > 4.0) return null
+
+        val isPhotoPaper = docLong <= 185.0 && docShort <= 135.0
+        val glossy: MediaType? = if (isPhotoPaper) {
+            caps.mediaTypes.firstOrNull { it.id.contains("glossy", ignoreCase = true) }
+        } else {
+            null
+        }
+        val nextScaling = if (bestDiff <= 2.5) Scaling.ActualSize else Scaling.ShrinkToFit
+        val nextQuality = if (isPhotoPaper && Quality.HIGH in caps.qualities) Quality.HIGH else current.quality
+        val next = current.copy(
+            paper = matched,
+            scaling = nextScaling,
+            orientation = Orientation.AUTO,
+            paperType = glossy ?: current.paperType,
+            quality = nextQuality,
+        )
+        val shortName = friendlyPaperName(matched)
+        return next to "Auto-matched $shortName from file"
+    }
+
+    private fun friendlyPaperName(m: MediaSize): String {
+        val s = min(m.widthMm, m.heightMm)
+        val l = max(m.widthMm, m.heightMm)
+        return when {
+            abs(s - 101.6) < 2.0 && abs(l - 152.4) < 2.0 -> "4×6\""
+            abs(s - 127.0) < 2.0 && abs(l - 177.8) < 2.0 -> "5×7\""
+            abs(s - 105.0) < 2.0 && abs(l - 148.0) < 2.0 -> "A6"
+            abs(s - 148.0) < 2.0 && abs(l - 210.0) < 2.0 -> "A5"
+            abs(s - 210.0) < 2.0 && abs(l - 297.0) < 2.0 -> "A4"
+            abs(s - 215.9) < 2.0 && abs(l - 279.4) < 2.0 -> "Letter"
+            abs(s - 215.9) < 2.0 && abs(l - 355.6) < 2.0 -> "Legal"
+            else -> "${s.toInt()}×${l.toInt()} mm"
         }
     }
 

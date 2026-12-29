@@ -10,6 +10,7 @@ import io.github.levithebutcher.printbook.core.model.JobEvent
 import io.github.levithebutcher.printbook.core.model.PrintFailure
 import io.github.levithebutcher.printbook.core.model.PrinterState
 import io.github.levithebutcher.printbook.protocol.escpr.EscprProfile
+import io.github.levithebutcher.printbook.protocol.escpr.EscprWriter
 import io.github.levithebutcher.printbook.protocol.ieee1284.Ieee1284DeviceId
 import io.github.levithebutcher.printbook.protocol.ieee1284.PrinterLanguage
 import java.io.FileInputStream
@@ -26,6 +27,9 @@ public class EscprJobProtocol(
     private val open: () -> ByteChannel,
     private val deviceId: () -> String? = { null },
     private val fallbackName: String? = null,
+    private val wakeDelayMillis: Long = DEFAULT_WAKE_DELAY_MILLIS,
+    private val finishDelayMillis: Long = DEFAULT_FINISH_DELAY_MILLIS,
+    private val sleeper: (Long) -> Unit = { Thread.sleep(it) },
     private val ioFailure: (IOException) -> PrintFailure = { PrintFailure.UsbProblem(it.message ?: "USB write failed", it) },
     private val trace: (String) -> Unit = {},
 ) : JobProtocol {
@@ -54,6 +58,17 @@ public class EscprJobProtocol(
         try {
             open().use { channel ->
                 cancel.onCancel { runCatching { channel.close() } }
+
+                // Epson EcoTank printers (e.g. L3310) start in IEEE 1284.4 (D4) packet mode or sleep.
+                // Send the D4 exit + ESC @ reset preamble and settle before streaming the real job so
+                // the very first print job is never silently swallowed.
+                if (wakeDelayMillis > 0L && !cancel.isCancelled) {
+                    channel.write(EscprWriter.EXIT_PACKET_MODE, 0, EscprWriter.EXIT_PACKET_MODE.size)
+                    channel.write(EscprWriter.INIT_PRINTER, 0, EscprWriter.INIT_PRINTER.size)
+                    trace("escpr: D4 wake preamble sent, waiting ${wakeDelayMillis}ms")
+                    sleeper(wakeDelayMillis)
+                }
+
                 val buffer = ByteArray(CHUNK_SIZE)
                 var sent = 0L
                 FileInputStream(submission.payload).use { input ->
@@ -68,6 +83,9 @@ public class EscprJobProtocol(
                         sent += read
                         listener(JobEvent.Sending(sent, total))
                     }
+                }
+                if (finishDelayMillis > 0L && !cancel.isCancelled) {
+                    sleeper(finishDelayMillis)
                 }
                 trace("escpr: sent $sent bytes over USB")
                 listener(JobEvent.Completed)
@@ -84,5 +102,7 @@ public class EscprJobProtocol(
 
     private companion object {
         const val CHUNK_SIZE = 16 * 1024
+        const val DEFAULT_WAKE_DELAY_MILLIS = 250L
+        const val DEFAULT_FINISH_DELAY_MILLIS = 150L
     }
 }
