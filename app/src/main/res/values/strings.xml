@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PrintBook</string>
+    <string name="notification_channel_jobs">Print jobs</string>
+
+    <!-- Home -->
+    <string name="home_printers">Printers</string>
+    <string name="home_no_printers_title">Add your printer to get started</string>
+    <string name="home_no_printers_body">PrintBook prints straight to your printer over Wi-Fi or a USB cable. No account, no cloud.</string>
+    <string name="home_add_printer">Add printer</string>
+    <string name="home_print_document">Print a document</string>
+    <string name="home_privacy">Documents go from this phone to your printer and nowhere else.</string>
+    <string name="printer_checking">Checking…</string>
+    <string name="printer_ready">Ready</string>
+    <string name="printer_busy">Printing</string>
+    <string name="printer_stopped">Needs attention</string>
+    <string name="printer_unreachable">Not reachable</string>
+    <string name="printer_remove">Remove</string>
+    <string name="printer_default_hint">Used for the next document</string>
+
+    <!-- Add printer -->
+    <string name="add_title">Add a printer</string>
+    <string name="add_address_label">Printer address</string>
+    <string name="add_address_help">The IP address or host name from the printer\'s network settings page, for example 192.168.1.20, or an ipp:// address.</string>
+    <string name="add_button">Add</string>
+    <string name="add_testing">Contacting the printer…</string>
+    <string name="add_invalid">That does not look like an address. Use something like 192.168.1.20 or printer.local.</string>
+    <string name="add_error_unreachable">Could not reach the printer. Check the address, that the printer is on, and that this phone is on the same Wi-Fi.</string>
+    <string name="add_error_not_a_printer">Something answered, but not as a network printer. Check the address.</string>
+    <string name="add_error_encryption">This printer only accepts encrypted connections, which PrintBook does not support yet.</string>
+    <string name="add_error_secure">Encrypted ipps:// addresses are not supported yet. Use the plain address of the printer.</string>
+    <string name="add_error_auth">This printer asks for a user name and password, which PrintBook does not support yet.</string>
+    <string name="add_nearby_title">Printers on your network</string>
+    <string name="add_nearby_searching">Looking for printers…</string>
+    <string name="add_nearby_none">None found yet. Enter the address below if you know it.</string>
+    <string name="add_nearby_encrypted">Encrypted connections only, not supported yet</string>
+    <string name="add_or_enter">Or enter an address</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+    <string name="back">Back</string>
+
+    <!-- USB -->
+    <string name="printer_usb">USB cable</string>
+    <string name="printer_usb_disconnected">Not connected</string>
+    <string name="printer_usb_needs_permission">Plugged in, needs your permission</string>
+    <string name="printer_usb_allow">Allow</string>
+    <string name="add_usb_title">Printers on the USB cable</string>
+    <string name="add_usb_none">None connected. Plug the printer into the phone with a USB OTG cable.</string>
+    <string name="add_usb_tap">Tap to allow access and add</string>
+    <string name="add_usb_allowed">Tap to add</string>
+    <string name="add_usb_denied">Android did not allow access to the printer. Try again and choose OK.</string>
+    <string name="add_usb_unsupported">This USB device does not offer a printer interface that PrintBook can use.</string>
+    <string name="add_usb_failed">The printer did not answer over USB. Check that its USB port is enabled in the printer\'s settings (managed printers often have it switched off).</string>
+    <string name="add_usb_failed_detail">Details: %1$s</string>
+    <string name="diagnostics_share">Diagnostics</string>
+
+    <!-- Opening documents -->
+    <string name="open_error_unreadable">That file could not be read.</string>
+    <string name="open_error_password">That PDF is password protected. Remove the password, then print it.</string>
+    <string name="open_error_unsupported">PrintBook prints PDFs and images. Export this file as a PDF from the app that made it, then print that.</string>
+    <string name="open_error_corrupt">That PDF could not be opened. It may be damaged.</string>
+    <string name="open_error_large">That file is too large.</string>
+    <string name="open_add_printer_first">Add a printer first.</string>
+
+    <!-- Print screen -->
+    <string name="print_button">Print</string>
+    <string name="print_to">To %1$s</string>
+    <string name="print_page_of">Sheet %1$d of %2$d</string>
+    <string name="print_sheets">%1$d sheets</string>
+    <string name="print_sheets_copies">%1$d sheets (%2$d copies of %3$d)</string>
+    <string name="print_sheet_one">1 sheet</string>
+    <string name="print_loading">Asking the printer what it can do…</string>
+    <string name="print_caps_failed">Could not reach %1$s.</string>
+    <string name="print_retry">Try again</string>
+    <string name="print_nothing">Nothing selected to print</string>
+    <string name="print_cannot_plan">This cannot be printed: %1$s</string>
+    <string name="print_choose_printer">Printer</string>
+
+    <!-- Preview -->
+    <string name="preview_front">Front</string>
+    <string name="preview_back">Back</string>
+    <string name="preview_blank">Blank</string>
+    <string name="preview_prev">Previous sheet</string>
+    <string name="preview_next">Next sheet</string>
+    <string name="preview_front_desc">Front of sheet %1$d: page %2$s</string>
+    <string name="preview_back_desc">Back of sheet %1$d: page %2$s</string>
+    <string name="preview_blank_desc">Back of sheet %1$d: blank</string>
+    <string name="preview_overview">All sheets (front | back)</string>
+    <string name="preview_blank_back_manual">Nothing prints on this back, but the sheet goes through the printer again with the others.</string>
+    <string name="preview_pass_fronts">First pass, fronts: %1$s</string>
+    <string name="preview_pass_backs">Second pass, backs: %1$s</string>
+    <string name="preview_pass_blank">blank</string>
+    <string name="preview_pass_copies">(then the same for each copy)</string>
+
+    <string name="setting_copies">Copies</string>
+    <string name="setting_collate">Collate</string>
+    <string name="setting_color">Colour</string>
+    <string name="color_auto">Auto</string>
+    <string name="color_color">Colour</string>
+    <string name="color_mono">Black and white</string>
+    <string name="setting_sides">Print on</string>
+    <string name="sides_one">One side</string>
+    <string name="sides_long">Both sides, book style (long edge)</string>
+    <string name="sides_short">Both sides, notepad style (short edge)</string>
+    <string name="setting_paper">Paper size</string>
+    <string name="setting_pages">Pages</string>
+    <string name="pages_all">All</string>
+    <string name="pages_hint">All pages, or for example 1-3, 5</string>
+    <string name="pages_range_label">Page range</string>
+    <string name="pages_invalid">Use page numbers like 1-3, 5, 8-</string>
+    <string name="pages_odd">Odd only</string>
+    <string name="pages_even">Even only</string>
+    <string name="pages_reverse">Print last sheet first</string>
+
+    <!-- Two-sided guide -->
+    <string name="sides_backs_reversed">Second pass: start from the other end of the pile</string>
+    <string name="sides_backs_reversed_hint">Prints the backs last to first.</string>
+    <string name="flip_intro">Your printer prints on one side only, so you turn the paper over once, halfway through: PrintBook prints every front, you put the pile back, then it prints every back.</string>
+    <string name="flip_step1">1. All the fronts print, starting with page %1$s.</string>
+    <string name="flip_step2_long">2. Take out the whole pile and turn it over like a book page. Keep the order.</string>
+    <string name="flip_step2_short">2. Take out the whole pile and turn it over like a notepad page, top to bottom. Keep the order.</string>
+    <string name="flip_step3">3. Put the whole pile back and continue. Page %1$s prints on the back of page %2$s.</string>
+    <string name="flip_step3_plain">3. Put the whole pile back and continue.</string>
+    <string name="flip_odd_note">The sheet with page %1$s has nothing on its back. Put it back with the others anyway: it goes through blank so the rest line up.</string>
+    <string name="sides_by_printer">Your printer turns the paper over by itself, so there is nothing for you to do.</string>
+    <string name="sides_trouble_title">Backs landed on the wrong sheets?</string>
+    <string name="sides_trouble_body">Some printers take the pile from the other end. If, with this off, page %1$s ended up on the back of page %2$s instead of page %3$s, turn it on and print again.</string>
+    <string name="sides_trouble_body_generic">Some printers take the pile from the other end. If the backs came out in order but on the wrong sheets, turn this on and print again.</string>
+    <string name="sides_trouble_upside_down_long">Backs upside down? At step 2, turn the pile over sideways like a book page, not top to bottom.</string>
+    <string name="sides_trouble_upside_down_short">Backs upside down? At step 2, turn the pile over top to bottom like a notepad page, not sideways.</string>
+    <string name="sides_booklet_hint">Booklets always print on both sides, turned over on the short edge.</string>
+
+    <string name="setting_scaling">Scaling</string>
+    <string name="scaling_shrink">Shrink to fit</string>
+    <string name="scaling_fit">Fit to page</string>
+    <string name="scaling_fill">Fill page</string>
+    <string name="scaling_actual">Actual size</string>
+    <string name="scaling_custom">Custom</string>
+    <string name="scaling_percent">Zoom (%)</string>
+    <string name="setting_orientation">Orientation</string>
+    <string name="orientation_auto">Automatic</string>
+    <string name="orientation_portrait">Portrait</string>
+    <string name="orientation_landscape">Landscape</string>
+    <string name="setting_pages_per_sheet">Pages per sheet</string>
+    <string name="pages_per_sheet_n">%1$d per sheet</string>
+    <string name="pages_per_sheet_border">Draw borders</string>
+    <string name="setting_booklet">Booklet</string>
+    <string name="setting_margins">Margins</string>
+    <string name="margins_default">Printer default</string>
+    <string name="margins_none">None</string>
+    <string name="margins_custom">Custom</string>
+    <string name="margins_mm">Margin (mm)</string>
+    <string name="setting_quality">Quality</string>
+    <string name="quality_draft">Draft</string>
+    <string name="quality_normal">Normal</string>
+    <string name="quality_high">High</string>
+    <string name="setting_economy">Save toner or ink</string>
+    <string name="setting_tray">Paper tray</string>
+    <string name="tray_auto">Automatic</string>
+    <string name="section_notes_hint">What PrintBook will do with your choices on this printer</string>
+    <string name="section_basic_hint">Copies and colour</string>
+    <string name="section_sides">Two-sided</string>
+    <string name="section_sides_hint">Print on one or both sides of the paper</string>
+    <string name="section_pages_hint">Which pages to print, and in what order</string>
+    <string name="section_layout_hint">How the pages sit on the sheet</string>
+    <string name="section_quality_hint">Print quality, paper and tray</string>
+    <string name="setting_collate_hint">Print whole copies one after another (1-2-3, 1-2-3) instead of page by page (1-1, 2-2, 3-3)</string>
+    <string name="setting_color_hint">Automatic keeps colour only where the page has it</string>
+    <string name="sides_one_hint">Only the front of each sheet is printed</string>
+    <string name="sides_long_hint">Turns over on the long edge, like a book. Right for most documents.</string>
+    <string name="sides_short_hint">Turns over on the short edge, upwards like a notepad or calendar.</string>
+    <string name="pages_range_hint">Leave empty to print everything. Example: 1-3, 7, 10-12</string>
+    <string name="pages_only">Odd or even</string>
+    <string name="pages_only_hint">For two-sided printing, use the Two-sided setting instead: PrintBook does the rest.</string>
+    <string name="pages_reverse_hint">Prints the last sheet first. Turn on if your finished pile comes out back to front.</string>
+    <string name="pages_per_sheet_hint">Shrinks several pages onto each sheet to save paper</string>
+    <string name="setting_booklet_hint">Two pages per side, ordered so the folded sheets read like a book</string>
+    <string name="setting_economy_hint">Uses less toner or ink, lighter print</string>
+    <string name="section_basic">Basics</string>
+    <string name="section_layout">Layout</string>
+    <string name="section_quality">Quality and paper</string>
+    <string name="section_notes">What will happen</string>
+    <string name="section_details">Technical details</string>
+
+    <!-- Decisions -->
+    <string name="note_by_app">PrintBook does this itself</string>
+    <string name="note_manual_duplex">You turn the paper over: PrintBook prints the fronts, you put the pile back, then it prints the backs.</string>
+    <string name="note_collated_copies">Copies are sent one after another so they come out in order.</string>
+
+    <!-- Job -->
+    <string name="job_starting">Starting…</string>
+    <string name="job_preparing">Preparing page %1$d of %2$d</string>
+    <string name="job_sending">Sending to the printer…</string>
+    <string name="job_sending_percent">Sending to the printer… %1$d%%</string>
+    <string name="job_accepted">The printer has the job</string>
+    <string name="job_printing">Printing…</string>
+    <string name="job_printing_sheets">Printing… %1$d sheet(s) done</string>
+    <string name="job_done_title">Sent to the printer</string>
+    <string name="job_done_body">The printer reports the job as finished.</string>
+    <string name="job_canceled">Printing was cancelled.</string>
+    <string name="job_detached">The job was sent, but the printer stopped answering, so PrintBook cannot say how it ended. It may still print. Check the printer.</string>
+    <string name="job_failed_title">Could not print</string>
+    <string name="job_reload_title">Turn the pile over and put it back</string>
+    <string name="job_reload_continue">Pile is back, print the backs</string>
+
+    <!-- Reload card -->
+    <plurals name="job_reload_take">
+        <item quantity="one">1. Take out the printed sheet.</item>
+        <item quantity="other">1. Take out all %1$d printed sheets.</item>
+    </plurals>
+    <string name="job_reload_flip_long">2. Turn the whole pile over like a book page. Keep the order.</string>
+    <string name="job_reload_flip_short">2. Turn the whole pile over like a notepad page, top to bottom. Keep the order.</string>
+    <string name="job_reload_first">3. Put it back in the paper tray so the printer takes the sheet with page %1$s first.</string>
+    <string name="job_reload_first_blank">Nothing prints on the back of that sheet: it goes through blank so the others line up.</string>
+    <string name="job_reload_blank">The sheet with page %1$s has nothing on its back. Put it back too: it goes through once more with nothing printed.</string>
+    <string name="job_reload_first_caption">Goes in first</string>
+    <string name="job_reload_first_desc">The sheet with page %1$s, which goes in first</string>
+    <string name="job_reload_generic">The fronts are printed. Take out the whole pile, turn it over without changing the order, put it back in the paper tray, then continue.</string>
+    <string name="job_back_of">Printing back %1$d of %2$d</string>
+    <string name="job_reload_notification">Fronts done. Turn the pile over, put it back, then open PrintBook to print the backs.</string>
+    <string name="job_reload_notification_first">Fronts done. Turn the pile over and put it back so the sheet with page %1$s goes in first, then open PrintBook to print the backs.</string>
+    <string name="job_attention_title">The printer needs attention</string>
+    <string name="job_cancel">Cancel printing</string>
+    <string name="job_detached_title">The printer stopped answering</string>
+    <string name="job_sheet_of">Printing sheet %1$d of %2$d</string>
+    <string name="job_hide">Hide</string>
+
+    <!-- Failures -->
+    <string name="fail_unreachable">Could not reach the printer. Check that it is on and on the same Wi-Fi.</string>
+    <string name="fail_auth">The printer wants a user name and password, which PrintBook does not support yet.</string>
+    <string name="fail_encryption">The printer only accepts encrypted connections, which PrintBook does not support yet.</string>
+    <string name="fail_certificate">The printer\'s security certificate is not trusted.</string>
+    <string name="fail_rejected">The printer refused the job: %1$s</string>
+    <string name="fail_preparation">PrintBook could not prepare the document: %1$s</string>
+    <string name="fail_usb">USB problem: %1$s</string>
+    <string name="fail_unexpected">Something unexpected went wrong.</string>
+
+    <!-- Printer issues -->
+    <string name="issue_paper_out">The printer is out of paper.</string>
+    <string name="issue_paper_jam">There is a paper jam.</string>
+    <string name="issue_cover_open">A cover is open.</string>
+    <string name="issue_door_open">A door is open.</string>
+    <string name="issue_toner_low">Toner is low.</string>
+    <string name="issue_toner_empty">Toner is empty.</string>
+    <string name="issue_ink_low">Ink is low.</string>
+    <string name="issue_ink_empty">Ink is empty.</string>
+    <string name="issue_output_full">The output tray is full.</string>
+    <string name="issue_offline">The printer is offline.</string>
+    <string name="issue_paused">The printer is paused.</string>
+    <string name="issue_busy">The printer is busy. Try again in a moment.</string>
+    <string name="issue_tray_missing">A paper tray is missing.</string>
+    <string name="issue_other">The printer reports a problem.</string>
+</resources>

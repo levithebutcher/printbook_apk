@@ -1,20 +1,23 @@
 # PrintBook
 
-Offline Android printing & photo/ID studio app built on top of [`zsozso01/platen`](https://github.com/zsozso01/platen), targeting direct USB OTG printing on **Epson EcoTank L3310** (ESC/P-R) alongside standard IPP/Wi-Fi printers.
+Offline Android printing & person photo studio app by **levithebutcher** (`io.github.levithebutcher.printbook`), supporting direct USB OTG printing on **Epson EcoTank L3310** (ESC/P-R) alongside standard IPP/Wi-Fi printers.
 
-## Status — Phase 1 Complete
+## Features
 
 * **Glassmorphic UI Shell (Jetpack Compose)**
-  * Floating pill bottom navigation bar with 4 tabs: **Home**, **Photo**, **ID**, **Print**
-  * **6 Color-Wise Themes** (persisted locally): Ocean Glass, Emerald Mint, Sunset Amber, Royal Violet, Monochrome Pro, Light Frost
-  * **Home** tab with quick actions, printer status card, and offline Recent/Saved Files list
-  * Separate **Settings** screen and **About** sub-screen
-  * `Epson L3310 • Offline Studio` status shown exclusively in the **Print** tab
+  * Floating liquid-glass pill bottom navigation bar with thumb drag & dual-speed droplet animation
+  * **6 Color-Wise Themes** (*Monochrome Pro* default, Ocean Glass, Emerald Mint, Sunset Amber, Royal Violet, Light Frost)
+  * **Home** tab with quick actions, printer status card, and offline Recent/Saved Files
+  * Separate **Settings** screen and symmetric **About** sub-screen (with offline avatar & APK/repo Share dialog)
+* **Photo Studio (`Photo` Tab — Phase 2)**
+  * System Camera & Gallery picker (`rememberSaveable` safe return)
+  * **Crop:** 4-corner manual crop box, aspect presets, Auto-Straighten + Angle slider (`-45°..+45°`), Rotate 90°, Flip H/V, and external editor handoff
+  * **BG:** Offline on-device ML Kit background removal + `Restore` / `Erase` touch-up brush + Reset Mask
+  * **Adjust:** One-tap filters + 8 sliders (`Exposure`, `Brightness`, `Contrast`, `Shadows`, `Saturation`, `Warmth`, `Tint`, `Sharpness`)
+  * **Text:** Optional Name & DOB/Date bottom strip (Overlay default — zero photo compression!) with full color/opacity/height options
+  * **Sheet:** Exact-mm grid packing starting from the **top-left corner** (`4×6"`, `5×7"`, `A4`, `Letter`) + PDF export & direct Print handoff
 * **Epson ESC/P-R Stack (Pure Kotlin)**
-  * `:protocol:escpr` — byte-level ESC/P-R job/page/raster encoder (`@EJL 1284.4`, `REMOTE1`, `ESCPR`, `setq`, `setj`, `sttp`, `dsnd` RGB24 + PackBits RLE, `endp`, `endj`)
-  * `:backend:escpr` — banded `SideRasterizer` → ESC/P-R backend
-  * `:route:usb` — `EscprJobProtocol` + automatic detection in `UsbJobProtocol` for Seiko Epson (`0x04B8`) / IEEE 1284 `ESCP` printers
-  * Verified via unit tests and debug APK build *(real physical Epson L3310 USB OTG print test pending)*
+  * `:protocol:escpr`, `:backend:escpr`, and `EscprJobProtocol` auto-routing for Seiko Epson (`0x04B8`) / IEEE 1284 `ESCP` printers
 
 ## Interactive UI Preview
 
@@ -23,18 +26,18 @@ Open [printbook_ui_preview.html](printbook_ui_preview.html) in a browser to prev
 ## Build
 
 ```bash
-cd platen
-./gradlew :protocol:escpr:test :backend:escpr:test :route:usb:test :core:engine:test :app:assembleDebug
+./gradlew :protocol:escpr:test :backend:escpr:test :route:usb:test :core:engine:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-## Planned Phase 2
+## Planned Phase 3
 
-* **Photo** tab: selective lightweight tools inspired by [`T8RIN/ImageToolbox`](https://github.com/T8RIN/ImageToolbox) (Apache-2.0)
-* **ID** tab: passport/visa/stamp A4 & 4×6" sheet builder adapted from [`riyadmondol2006/IDSheet-Studio`](https://github.com/riyadmondol2006/IDSheet-Studio) (MIT)
+* **`ID` Tab:** Aadhaar / PAN / Voter ID front+back card scanner, 4-corner perspective crop, exact `85.6 × 54 mm` sizing on A4, and Doc Sharp / B&W photocopy cleanup.
 
-## Open-Source References & Credits
+## Open-Source Credits & Licenses
 
-* [`zsozso01/platen`](https://github.com/zsozso01/platen) — Apache-2.0 (base project)
-* [`riyadmondol2006/IDSheet-Studio`](https://github.com/riyadmondol2006/IDSheet-Studio) — MIT
-* [`T8RIN/ImageToolbox`](https://github.com/T8RIN/ImageToolbox) — Apache-2.0
-* `epson-inkjet-printer-escpr` (`mrnuke/epson-printer-escpr-improved`) — GPL-2.0 (wire-format reference)
+PrintBook is developed by **levithebutcher** and incorporates printing/layout components adapted from open-source projects:
+
+* [`zsozso01/platen`](https://github.com/zsozso01/platen) — Apache-2.0 (base IPP/USB/rendering engine; see [LICENSE](LICENSE))
+* [`riyadmondol2006/IDSheet-Studio`](https://github.com/riyadmondol2006/IDSheet-Studio) — MIT (sheet layout math reference)
+* [`T8RIN/ImageToolbox`](https://github.com/T8RIN/ImageToolbox) — Apache-2.0 (photo editor UX ideas)
+* `epson-inkjet-printer-escpr` (`mrnuke/epson-printer-escpr-improved`) — GPL-2.0 (ESC/P-R wire-format reference)

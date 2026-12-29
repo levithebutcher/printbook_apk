@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Temporary copy of the installed APK created on demand when the user taps Share APK File. -->
+    <cache-path name="shared_apk" path="shared_apk/" />
+    <!-- Temporary photo written by the system camera when using Photo tab -> Camera. -->
+    <cache-path name="camera_photos" path="camera_photos/" />
+    <!-- Temporary photo handed to an external editor app via ACTION_EDIT. -->
+    <cache-path name="external_edit" path="external_edit/" />
+    <!-- Temporary input/output images passed to the in-app Crop screen. -->
+    <cache-path name="crop_cache" path="crop_cache/" />
+    <!-- Saved exact-size PDF/JPG/PNG sheets exported from Photo tab. -->
+    <files-path name="exports" path="exports/" />
+</paths>
