@@ -13,7 +13,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.levithebutcher.printbook.AppContainer
+import io.github.levithebutcher.printbook.idcard.IdArrangeMode
+import io.github.levithebutcher.printbook.idcard.IdCardSizePreset
+import io.github.levithebutcher.printbook.idcard.IdCleanupFilter
+import io.github.levithebutcher.printbook.idcard.IdPaperPreset
+import io.github.levithebutcher.printbook.idcard.NormalizedQuad
 import io.github.levithebutcher.printbook.photo.AdjustState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import io.github.levithebutcher.printbook.photo.CropAspectPreset
 import io.github.levithebutcher.printbook.photo.CutGuideStyle
 import io.github.levithebutcher.printbook.photo.PaperOrientation
@@ -86,6 +94,9 @@ sealed interface OpenResult {
 class AppViewModel(private val container: AppContainer) : ViewModel() {
     /** Persists Photo Studio work across bottom-nav tab switches (Photo -> ID -> Home -> Print -> Photo). */
     val photoStudio = PhotoStudioStateHolder()
+
+    /** Persists ID Card Studio work across bottom-nav tab switches. */
+    val idStudio = IdStudioStateHolder()
 
     val printers: StateFlow<List<SavedPrinter>> = container.printerStore.printers
     val prefs: StateFlow<PrintBookPrefs> = container.prefsStore.prefs
@@ -448,5 +459,52 @@ class PhotoStudioStateHolder {
         textState = TextState()
         activeTool = EditTool.CROP
         stage = StudioStage.EDIT
+    }
+}
+
+enum class IdStage { PICK, STUDIO }
+
+/** ViewModel-scoped ID Card Studio state so Front/Back scans survive tab switches. */
+class IdStudioStateHolder {
+    var stage by mutableStateOf(IdStage.PICK)
+
+    var frontSource by mutableStateOf<Bitmap?>(null)
+    var frontQuad by mutableStateOf(NormalizedQuad())
+    var frontFlat by mutableStateOf<Bitmap?>(null)
+    var frontPreview by mutableStateOf<Bitmap?>(null)
+
+    var backSource by mutableStateOf<Bitmap?>(null)
+    var backQuad by mutableStateOf(NormalizedQuad())
+    var backFlat by mutableStateOf<Bitmap?>(null)
+    var backPreview by mutableStateOf<Bitmap?>(null)
+
+    var filter by mutableStateOf(IdCleanupFilter.MAGIC)
+    var brightness by mutableFloatStateOf(0f)
+    var contrast by mutableFloatStateOf(1f)
+    var sharpness by mutableFloatStateOf(0f)
+
+    var arrange by mutableStateOf(IdArrangeMode.STACKED)
+    var paper by mutableStateOf(IdPaperPreset.A4)
+    var cardSize by mutableStateOf(IdCardSizePreset.STANDARD)
+    var customW by mutableStateOf("85.6")
+    var customH by mutableStateOf("54.0")
+    var pairs by mutableIntStateOf(1)
+    var gapMm by mutableDoubleStateOf(4.0)
+    var marginMm by mutableDoubleStateOf(8.0)
+    var cutStyle by mutableStateOf(CutGuideStyle.BOX)
+    var borderStyle by mutableStateOf(PhotoBorderStyle.NONE)
+    var exportDpi by mutableIntStateOf(300)
+
+    var watermarkEnabled by mutableStateOf(false)
+    var watermarkText by mutableStateOf(
+        "FOR KYC ONLY • ${SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).format(Date())}",
+    )
+
+    fun resetAll() {
+        frontSource = null; frontFlat = null; frontPreview = null; frontQuad = NormalizedQuad()
+        backSource = null; backFlat = null; backPreview = null; backQuad = NormalizedQuad()
+        filter = IdCleanupFilter.MAGIC
+        brightness = 0f; contrast = 1f; sharpness = 0f
+        stage = IdStage.PICK
     }
 }

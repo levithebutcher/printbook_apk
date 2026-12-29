@@ -72,7 +72,7 @@ import io.github.levithebutcher.printbook.ui.JobCard
 import io.github.levithebutcher.printbook.ui.OpenResult
 import io.github.levithebutcher.printbook.ui.PrintBookAboutScreen
 import io.github.levithebutcher.printbook.ui.PrintBookHomeTab
-import io.github.levithebutcher.printbook.ui.PrintBookIdTab
+import io.github.levithebutcher.printbook.ui.PrintBookIdStudioTab
 import io.github.levithebutcher.printbook.ui.PrintBookPhotoStudioTab
 import io.github.levithebutcher.printbook.ui.PrintBookPrintTab
 import io.github.levithebutcher.printbook.ui.PrintBookSettingsScreen
@@ -310,14 +310,27 @@ private fun PrintBookApp(
                                     onOpen(uri)
                                 },
                             )
-                            PrintBookTab.ID -> PrintBookIdTab(
-                                onPickPhotoToPrint = {
+                            PrintBookTab.ID -> PrintBookIdStudioTab(
+                                studio = vm.idStudio,
+                                onPickExistingPdf = {
                                     if (printers.isEmpty()) {
                                         activeTab = PrintBookTab.PRINT
                                         showAdd = true
                                     } else {
                                         picker.launch(arrayOf("application/pdf", "image/*"))
                                     }
+                                },
+                                onExportSaved = { uri, fileName, summary, isPdf ->
+                                    vm.recordSavedExport(
+                                        uri = uri,
+                                        name = fileName,
+                                        subtitle = summary,
+                                        kind = if (isPdf) "PDF" else "IMG",
+                                    )
+                                },
+                                onPrintTempPdf = { file ->
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    onOpen(uri)
                                 },
                             )
                             PrintBookTab.PRINT -> PrintBookPrintTab(
