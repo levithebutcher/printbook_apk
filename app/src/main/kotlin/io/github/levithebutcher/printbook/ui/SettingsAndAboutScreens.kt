@@ -277,8 +277,14 @@ fun PrintBookAboutScreen(
                     Text("PB", color = p.accent1, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val versionLabel = remember(context) {
+                        runCatching {
+                            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                        }.getOrNull() ?: "0.2.0"
+                    }
                     Text("PrintBook", color = p.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Version 1.0.0", color = p.textMuted, fontSize = 13.sp)
+                    Text("Version $versionLabel", color = p.textMuted, fontSize = 13.sp)
                 }
             }
 

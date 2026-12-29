@@ -13,6 +13,17 @@ data class PrintBookPrefs(
     val themeKey: String = PrintBookThemeId.MONO.name,
     val glassmorphicNav: Boolean = true,
     val autoSaveRecent: Boolean = true,
+    // Last-used Print Sheet preferences (restored across app restarts)
+    val sheetPaper: String = "PHOTO_4X6",
+    val sheetOrientation: String = "PORTRAIT",
+    val sheetSize: String = "PASSPORT_IN_EU",
+    val sheetCustomW: String = "35",
+    val sheetCustomH: String = "45",
+    val sheetGapMm: Double = 2.0,
+    val sheetMarginMm: Double = 3.0,
+    val sheetCutStyle: String = "BOX",
+    val sheetBorderStyle: String = "NONE",
+    val sheetExportDpi: Int = 300,
 ) {
     val themeId: PrintBookThemeId get() = PrintBookThemeId.fromKey(themeKey)
 }

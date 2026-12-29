@@ -4,4 +4,13 @@
     <style name="Theme.PrintBook" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/printbook_window_background</item>
     </style>
+
+    <!-- Edge-to-edge safe dark theme for the Crop screen so the toolbar never sits under the status bar. -->
+    <style name="Theme.PrintBook.UCrop" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#050506</item>
+        <item name="android:fitsSystemWindows">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#050506</item>
+        <item name="android:navigationBarColor">#0E0E11</item>
+    </style>
 </resources>

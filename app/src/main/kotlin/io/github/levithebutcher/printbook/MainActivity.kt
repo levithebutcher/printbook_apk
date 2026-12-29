@@ -172,8 +172,11 @@ private fun PrintBookApp(
     val shareApk: () -> Unit = {
         runCatching {
             val source = File(context.applicationInfo.sourceDir)
+            val version = runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            }.getOrNull() ?: "0.2.0"
             val dir = File(context.cacheDir, "shared_apk").apply { mkdirs() }
-            val copy = File(dir, "PrintBook-1.0.0.apk")
+            val copy = File(dir, "PrintBook-$version.apk")
             source.copyTo(copy, overwrite = true)
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copy)
             val send = Intent(Intent.ACTION_SEND)
@@ -292,13 +295,18 @@ private fun PrintBookApp(
                                 onPickDocument = { picker.launch(arrayOf("application/pdf", "image/*")) },
                             )
                             PrintBookTab.PHOTO -> PrintBookPhotoStudioTab(
-                                onPdfSaved = { file, summary ->
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                    vm.recordSavedExport(uri, file.name, summary, kind = "IMG")
+                                studio = vm.photoStudio,
+                                onSheetPrefsChanged = vm::persistSheetPrefs,
+                                onExportSaved = { uri, fileName, summary, isPdf ->
+                                    vm.recordSavedExport(
+                                        uri = uri,
+                                        name = fileName,
+                                        subtitle = summary,
+                                        kind = if (isPdf) "PDF" else "IMG",
+                                    )
                                 },
-                                onPrintPdf = { file, summary ->
+                                onPrintTempPdf = { file ->
                                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                    vm.recordSavedExport(uri, file.name, summary, kind = "IMG")
                                     onOpen(uri)
                                 },
                             )

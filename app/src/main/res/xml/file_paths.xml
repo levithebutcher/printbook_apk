@@ -8,6 +8,10 @@
     <cache-path name="external_edit" path="external_edit/" />
     <!-- Temporary input/output images passed to the in-app Crop screen. -->
     <cache-path name="crop_cache" path="crop_cache/" />
-    <!-- Saved exact-size PDF/JPG/PNG sheets exported from Photo tab. -->
+    <!-- Temporary print-only PDFs (keeps phone Gallery/Documents clean when tapping Print directly). -->
+    <cache-path name="print_temp" path="print_temp/" />
+    <!-- Temporary files handed to the Android Share sheet. -->
+    <cache-path name="shared_exports" path="shared_exports/" />
+    <!-- Legacy app-private exports folder (kept so any previously recorded links still open). -->
     <files-path name="exports" path="exports/" />
 </paths>

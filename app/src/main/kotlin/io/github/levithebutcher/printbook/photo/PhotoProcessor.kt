@@ -611,15 +611,18 @@ object PhotoProcessor {
         canvas.drawBitmap(adjustedBitmap, 0f, 0f, null)
 
         val top = if (isBelow) h.toFloat() else (h - stripH)
-        val alphaInt = if (isBelow) 255 else (state.labelOpacity.coerceIn(0.35f, 1f) * 255f).roundToInt()
-        val bgColor = (alphaInt shl 24) or (state.labelBg.rgb and 0x00FFFFFF)
-        val bgPaint = Paint().apply { color = bgColor; style = Paint.Style.FILL }
-        canvas.drawRect(0f, top, w.toFloat(), top + stripH, bgPaint)
+        val opacity = state.labelOpacity.coerceIn(0f, 1f)
+        if (opacity > 0.01f) {
+            val alphaInt = (opacity * 255f).roundToInt()
+            val bgColor = (alphaInt shl 24) or (state.labelBg.rgb and 0x00FFFFFF)
+            val bgPaint = Paint().apply { color = bgColor; style = Paint.Style.FILL }
+            canvas.drawRect(0f, top, w.toFloat(), top + stripH, bgPaint)
 
-        if (state.labelDivider) {
-            val divColor = if (state.labelBg == TextBgPreset.BLACK) 0xFF4B5563.toInt() else 0xFFD1D5DB.toInt()
-            val linePaint = Paint().apply { color = divColor; strokeWidth = (stripH * 0.025f).coerceAtLeast(1f) }
-            canvas.drawLine(0f, top, w.toFloat(), top, linePaint)
+            if (state.labelDivider) {
+                val divColor = if (state.labelBg == TextBgPreset.BLACK) 0xFF4B5563.toInt() else 0xFFD1D5DB.toInt()
+                val linePaint = Paint().apply { color = divColor; strokeWidth = (stripH * 0.025f).coerceAtLeast(1f) }
+                canvas.drawLine(0f, top, w.toFloat(), top, linePaint)
+            }
         }
 
         val rawName = state.labelName.trim().let { if (state.labelUppercase) it.uppercase() else it }

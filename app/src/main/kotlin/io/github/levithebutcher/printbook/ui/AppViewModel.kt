@@ -1,10 +1,27 @@
 package io.github.levithebutcher.printbook.ui
 
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.levithebutcher.printbook.AppContainer
+import io.github.levithebutcher.printbook.photo.AdjustState
+import io.github.levithebutcher.printbook.photo.CropAspectPreset
+import io.github.levithebutcher.printbook.photo.CutGuideStyle
+import io.github.levithebutcher.printbook.photo.PaperOrientation
+import io.github.levithebutcher.printbook.photo.PaperPreset
+import io.github.levithebutcher.printbook.photo.PhotoBgPreset
+import io.github.levithebutcher.printbook.photo.PhotoBorderStyle
+import io.github.levithebutcher.printbook.photo.PhotoSizePreset
+import io.github.levithebutcher.printbook.photo.TextState
 import io.github.levithebutcher.printbook.core.model.PrinterIssue
 import io.github.levithebutcher.printbook.core.model.PrinterState
 import io.github.levithebutcher.printbook.data.PrintBookPrefs
@@ -67,6 +84,9 @@ sealed interface OpenResult {
 }
 
 class AppViewModel(private val container: AppContainer) : ViewModel() {
+    /** Persists Photo Studio work across bottom-nav tab switches (Photo -> ID -> Home -> Print -> Photo). */
+    val photoStudio = PhotoStudioStateHolder()
+
     val printers: StateFlow<List<SavedPrinter>> = container.printerStore.printers
     val prefs: StateFlow<PrintBookPrefs> = container.prefsStore.prefs
     val recentFiles: StateFlow<List<RecentFile>> = container.recentFilesStore.items
@@ -95,10 +115,28 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val usbPrinters: StateFlow<List<AttachedUsbPrinter>> = container.usbMonitor.attached
 
     init {
+        photoStudio.loadSheetPrefs(container.prefsStore.prefs.value)
         refreshStatuses()
         // A cable plugged in or pulled out, or a permission granted, changes what the USB printers can do.
         viewModelScope.launch {
             container.usbMonitor.attached.drop(1).collect { refreshStatuses() }
+        }
+    }
+
+    fun persistSheetPrefs() {
+        container.prefsStore.update { cur ->
+            cur.copy(
+                sheetPaper = photoStudio.paper.name,
+                sheetOrientation = photoStudio.orientation.name,
+                sheetSize = photoStudio.sizePreset.name,
+                sheetCustomW = photoStudio.customW,
+                sheetCustomH = photoStudio.customH,
+                sheetGapMm = photoStudio.gapMm,
+                sheetMarginMm = photoStudio.marginMm,
+                sheetCutStyle = photoStudio.cutStyle.name,
+                sheetBorderStyle = photoStudio.borderStyle.name,
+                sheetExportDpi = photoStudio.exportDpi,
+            )
         }
     }
 
@@ -307,5 +345,108 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = AppViewModel(container) as T
+    }
+}
+
+enum class StudioStage { PICK, EDIT, SHEET }
+enum class EditTool(val label: String) { CROP("Crop"), BG("BG"), ADJUST("Adjust"), TEXT("Text") }
+enum class BgBrushMode(val label: String) { VIEW("View"), RESTORE("Restore"), ERASE("Erase") }
+
+data class BgSnapshot(val preset: PhotoBgPreset, val mask: Bitmap?)
+
+/**
+ * ViewModel-scoped Photo Studio state holder with bounded bitmap undo stacks (max 6)
+ * to prevent OutOfMemoryError while keeping edits intact across tab switches.
+ */
+class PhotoStudioStateHolder {
+    companion object {
+        const val MAX_BITMAP_HISTORY = 6
+        const val MAX_STATE_HISTORY = 20
+    }
+
+    var stage by mutableStateOf(StudioStage.PICK)
+    var activeTool by mutableStateOf(EditTool.CROP)
+
+    var sourceBitmap by mutableStateOf<Bitmap?>(null)
+    var croppedBitmap by mutableStateOf<Bitmap?>(null)
+    var autoMaskBitmap by mutableStateOf<Bitmap?>(null)
+    var maskBitmap by mutableStateOf<Bitmap?>(null)
+    var bgBitmap by mutableStateOf<Bitmap?>(null)
+    var previewAdjustedBitmap by mutableStateOf<Bitmap?>(null)
+    var previewFinalBitmap by mutableStateOf<Bitmap?>(null)
+    var comboPhotoBitmap by mutableStateOf<Bitmap?>(null)
+
+    var cropAspect by mutableStateOf(CropAspectPreset.FREE)
+    val cropUndo = mutableStateListOf<Bitmap>()
+    val cropRedo = mutableStateListOf<Bitmap>()
+
+    var bgPreset by mutableStateOf(PhotoBgPreset.ORIGINAL)
+    var bgBrushMode by mutableStateOf(BgBrushMode.VIEW)
+    var brushRadius by mutableFloatStateOf(0.055f)
+    val bgUndo = mutableStateListOf<BgSnapshot>()
+    val bgRedo = mutableStateListOf<BgSnapshot>()
+
+    var adjustState by mutableStateOf(AdjustState())
+    val adjustUndo = mutableStateListOf<AdjustState>()
+    val adjustRedo = mutableStateListOf<AdjustState>()
+
+    var textState by mutableStateOf(TextState())
+    val textUndo = mutableStateListOf<TextState>()
+    val textRedo = mutableStateListOf<TextState>()
+
+    // Sheet settings
+    var paper by mutableStateOf(PaperPreset.PHOTO_4X6)
+    var orientation by mutableStateOf(PaperOrientation.PORTRAIT)
+    var sizePreset by mutableStateOf(PhotoSizePreset.PASSPORT_IN_EU)
+    var customW by mutableStateOf("35")
+    var customH by mutableStateOf("45")
+    var copies1 by mutableIntStateOf(6)
+    var copies2 by mutableIntStateOf(2)
+    var gapMm by mutableDoubleStateOf(2.0)
+    var marginMm by mutableDoubleStateOf(3.0)
+    var cutStyle by mutableStateOf(CutGuideStyle.BOX)
+    var borderStyle by mutableStateOf(PhotoBorderStyle.NONE)
+    var moreOptionsOpen by mutableStateOf(false)
+    var exportDpi by mutableIntStateOf(300)
+    var skippedSlots by mutableStateOf<Set<Int>>(emptySet())
+
+    fun loadSheetPrefs(p: PrintBookPrefs) {
+        paper = runCatching { PaperPreset.valueOf(p.sheetPaper) }.getOrDefault(PaperPreset.PHOTO_4X6)
+        orientation = runCatching { PaperOrientation.valueOf(p.sheetOrientation) }.getOrDefault(PaperOrientation.PORTRAIT)
+        sizePreset = runCatching { PhotoSizePreset.valueOf(p.sheetSize) }.getOrDefault(PhotoSizePreset.PASSPORT_IN_EU)
+        customW = p.sheetCustomW.ifBlank { "35" }
+        customH = p.sheetCustomH.ifBlank { "45" }
+        gapMm = p.sheetGapMm.coerceIn(0.0, 10.0)
+        marginMm = p.sheetMarginMm.coerceIn(0.0, 15.0)
+        cutStyle = runCatching { CutGuideStyle.valueOf(p.sheetCutStyle) }.getOrDefault(CutGuideStyle.BOX)
+        borderStyle = runCatching { PhotoBorderStyle.valueOf(p.sheetBorderStyle) }.getOrDefault(PhotoBorderStyle.NONE)
+        exportDpi = if (p.sheetExportDpi == 600) 600 else 300
+    }
+
+    fun <T> push(undo: MutableList<T>, redo: MutableList<T>, snap: T, maxItems: Int) {
+        undo.add(snap)
+        while (undo.size > maxItems) undo.removeAt(0)
+        redo.clear()
+    }
+
+    fun resetForNewPhoto(bmp: Bitmap) {
+        sourceBitmap = bmp
+        croppedBitmap = bmp
+        autoMaskBitmap = null
+        maskBitmap = null
+        bgBitmap = bmp
+        previewAdjustedBitmap = bmp
+        previewFinalBitmap = bmp
+        cropUndo.clear(); cropRedo.clear()
+        bgUndo.clear(); bgRedo.clear()
+        adjustUndo.clear(); adjustRedo.clear()
+        textUndo.clear(); textRedo.clear()
+        cropAspect = CropAspectPreset.FREE
+        bgPreset = PhotoBgPreset.ORIGINAL
+        bgBrushMode = BgBrushMode.VIEW
+        adjustState = AdjustState()
+        textState = TextState()
+        activeTool = EditTool.CROP
+        stage = StudioStage.EDIT
     }
 }
