@@ -38,8 +38,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import io.github.levithebutcher.printbook.R
 import io.github.levithebutcher.printbook.core.engine.Decision
 import io.github.levithebutcher.printbook.core.engine.ManualDuplexOptions
@@ -584,12 +583,13 @@ private fun GlassPreviewCard(state: PrintUiState, session: PrintSession) {
                             val sel = i == current
                             Text(
                                 text = lbl,
-                                color = if (sel) (if (p.isLight) Color.White else Color(0xFF081018)) else p.textMuted,
+                                color = if (sel) p.textPrimary else p.textMuted,
                                 fontSize = 11.sp,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(if (sel) p.accent1 else p.surfaceElevated.copy(alpha = 0.65f))
-                                    .border(1.dp, if (sel) p.accent1 else p.glassBorder, CircleShape)
+                                    .background(if (sel) p.accent1.copy(alpha = 0.22f) else p.surfaceElevated.copy(alpha = 0.50f))
+                                    .border(1.dp, if (sel) p.accent1.copy(alpha = 0.78f) else p.glassBorder, CircleShape)
                                     .clickable { session.setPreviewSheet(i) }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
@@ -713,7 +713,12 @@ private fun <T> PrintCapsule(
                 modifier = Modifier
                     .weight(1f)
                     .clip(CircleShape)
-                    .background(if (isSel) p.accent1 else Color.Transparent)
+                    .background(if (isSel) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
+                    .border(
+                        width = if (isSel) 1.dp else 0.dp,
+                        color = if (isSel) p.accent1.copy(alpha = 0.78f) else Color.Transparent,
+                        shape = CircleShape,
+                    )
                     .clickable(enabled = enabled) { onSelect(item) }
                     .padding(vertical = 6.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
@@ -721,7 +726,7 @@ private fun <T> PrintCapsule(
                 Text(
                     text = labelOf(item),
                     color = when {
-                        isSel -> if (p.isLight) Color.White else Color(0xFF081018)
+                        isSel -> p.textPrimary
                         enabled -> p.textMuted
                         else -> p.textMuted.copy(alpha = 0.45f)
                     },
@@ -761,9 +766,54 @@ private fun <T> GlassDropdown(
                 Text(current, color = p.textPrimary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Icon(Icons.Default.ArrowDropDown, null, tint = p.textMuted, modifier = Modifier.size(18.dp))
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { (value, text) ->
-                    DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; onSelect(value) })
+        }
+        if (expanded) {
+            Dialog(onDismissRequest = { expanded = false }) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .background(p.surfaceElevated.copy(alpha = 0.94f))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(label, color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = { expanded = false }, contentPadding = PaddingValues(0.dp)) {
+                                Text("✕", color = p.textMuted, fontSize = 14.sp)
+                            }
+                        }
+                        options.forEach { (value, text) ->
+                            val isSel = value == selected
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSel) p.accent1.copy(alpha = 0.22f) else p.glassCard)
+                                    .border(1.dp, if (isSel) p.accent1.copy(alpha = 0.78f) else p.glassBorder, RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        expanded = false
+                                        onSelect(value)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = text,
+                                    color = if (isSel) p.textPrimary else p.textMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                                if (isSel) {
+                                    Text("✓", color = p.accent1, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

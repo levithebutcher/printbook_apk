@@ -1881,14 +1881,19 @@ private fun <T> SegmentedCapsule(
                 modifier = Modifier
                     .weight(1f)
                     .clip(CircleShape)
-                    .background(if (isSel) p.accent1 else Color.Transparent)
+                    .background(if (isSel) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
+                    .border(
+                        width = if (isSel) 1.dp else 0.dp,
+                        color = if (isSel) p.accent1.copy(alpha = 0.78f) else Color.Transparent,
+                        shape = CircleShape,
+                    )
                     .clickable { onSelect(item) }
                     .padding(vertical = 6.dp, horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = labelOf(item),
-                    color = if (isSel) (if (p.isLight) Color.White else Color(0xFF081018)) else p.textMuted,
+                    color = if (isSel) p.textPrimary else p.textMuted,
                     fontSize = 11.sp,
                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
