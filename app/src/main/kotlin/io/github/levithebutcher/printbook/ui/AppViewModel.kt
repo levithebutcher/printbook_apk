@@ -20,7 +20,28 @@ import io.github.levithebutcher.printbook.idcard.IdPaperOrientation
 import io.github.levithebutcher.printbook.idcard.IdPaperPreset
 import io.github.levithebutcher.printbook.idcard.IdSourceKind
 import io.github.levithebutcher.printbook.idcard.NormalizedQuad
+import io.github.levithebutcher.printbook.photo.ALBUM_NUP_COUNTS
 import io.github.levithebutcher.printbook.photo.AdjustState
+import io.github.levithebutcher.printbook.photo.AlbumBgFit
+import io.github.levithebutcher.printbook.photo.AlbumBgPreset
+import io.github.levithebutcher.printbook.photo.AlbumCaptionBgMode
+import io.github.levithebutcher.printbook.photo.AlbumCaptionFont
+import io.github.levithebutcher.printbook.photo.AlbumCaptionItem
+import io.github.levithebutcher.printbook.photo.AlbumDraftCaption
+import io.github.levithebutcher.printbook.photo.AlbumDraftFile
+import io.github.levithebutcher.printbook.photo.AlbumDraftPage
+import io.github.levithebutcher.printbook.photo.AlbumDraftPhoto
+import io.github.levithebutcher.printbook.photo.AlbumDraftStorage
+import io.github.levithebutcher.printbook.photo.AlbumFrameStyle
+import io.github.levithebutcher.printbook.photo.AlbumPageExportData
+import io.github.levithebutcher.printbook.photo.AlbumPagePattern
+import io.github.levithebutcher.printbook.photo.AlbumPhotoItem
+import io.github.levithebutcher.printbook.photo.AlbumTemplate
+import io.github.levithebutcher.printbook.photo.AlbumTextGradient
+import io.github.levithebutcher.printbook.photo.MAX_ALBUM_PAGES
+import io.github.levithebutcher.printbook.photo.PhotoFilterPreset
+import io.github.levithebutcher.printbook.photo.PhotoProcessor
+import android.content.Context
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,6 +120,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Persists ID Card Studio work across bottom-nav tab switches. */
     val idStudio = IdStudioStateHolder()
+
+    /** Persists freeform Album Studio canvas across bottom-nav tab switches. */
+    val albumStudio = AlbumStudioStateHolder()
 
     val printers: StateFlow<List<SavedPrinter>> = container.printerStore.printers
     val prefs: StateFlow<PrintBookPrefs> = container.prefsStore.prefs
@@ -384,7 +408,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
-enum class StudioStage { PICK, EDIT, SHEET }
+enum class StudioStage { PICK, EDIT, SHEET, ALBUM }
 enum class EditTool(val label: String) { CROP("Crop"), BG("BG"), ADJUST("Adjust"), TEXT("Text") }
 enum class BgBrushMode(val label: String) { VIEW("View"), RESTORE("Restore"), ERASE("Erase") }
 
@@ -549,5 +573,319 @@ class IdStudioStateHolder {
         backSource = null; backFlat = null; backPreview = null; backQuad = NormalizedQuad()
         brightness = 0f; contrast = 1f; sharpness = 0f
         stage = IdStage.PICK
+    }
+}
+
+/** Mutable Compose state for one Album page (multi-page PDF ready). */
+class AlbumPageState(
+    val id: Int,
+    initialBg: AlbumBgPreset = AlbumBgPreset.CREAM,
+    initialFrame: AlbumFrameStyle = AlbumFrameStyle.POLAROID,
+    initialPattern: AlbumPagePattern = AlbumPagePattern.SOLID,
+) {
+    var bgPreset by mutableStateOf(initialBg)
+    var customBgUri by mutableStateOf<String?>(null)
+    var customBgThumb by mutableStateOf<Bitmap?>(null)
+    var customBgFit by mutableStateOf(AlbumBgFit.COVER)
+    var customBgDim by mutableFloatStateOf(0f)
+    var pattern by mutableStateOf(initialPattern)
+    var frameStyle by mutableStateOf(initialFrame)
+    var shadowEnabled by mutableStateOf(true)
+    var activeTemplate by mutableStateOf(AlbumTemplate.SCATTER)
+    var nupIndex by mutableIntStateOf(0)
+    val items = mutableStateListOf<AlbumPhotoItem>()
+    val captions = mutableStateListOf<AlbumCaptionItem>()
+
+    val nupCount: Int get() = ALBUM_NUP_COUNTS[nupIndex.coerceIn(0, ALBUM_NUP_COUNTS.lastIndex)]
+
+    fun toExportData(): AlbumPageExportData = AlbumPageExportData(
+        id = id,
+        bgPreset = bgPreset,
+        customBgUri = customBgUri,
+        customBgThumb = customBgThumb,
+        customBgFit = customBgFit,
+        customBgDim = customBgDim,
+        pattern = pattern,
+        frameStyle = frameStyle,
+        shadowEnabled = shadowEnabled,
+        items = items.toList(),
+        captions = captions.toList(),
+    )
+}
+
+data class AlbumUndoPageSnapshot(
+    val id: Int,
+    val bgPreset: AlbumBgPreset,
+    val customBgUri: String?,
+    val customBgThumb: Bitmap?,
+    val customBgFit: AlbumBgFit,
+    val customBgDim: Float,
+    val pattern: AlbumPagePattern,
+    val frameStyle: AlbumFrameStyle,
+    val shadowEnabled: Boolean,
+    val activeTemplate: AlbumTemplate,
+    val nupIndex: Int,
+    val items: List<AlbumPhotoItem>,
+    val captions: List<AlbumCaptionItem>,
+)
+
+data class AlbumUndoSnapshot(
+    val activePageIndex: Int,
+    val pages: List<AlbumUndoPageSnapshot>,
+)
+
+/** ViewModel-scoped Album Studio v2 state holder (multi-page, Undo/Redo, JSON draft save/restore). */
+class AlbumStudioStateHolder {
+    val pages = mutableStateListOf<AlbumPageState>(AlbumPageState(id = 1))
+    var activePageIndex by mutableIntStateOf(0)
+    var nextId by mutableIntStateOf(2)
+    var selectedPhotoId by mutableStateOf<Int?>(null)
+    var selectedCaptionId by mutableStateOf<Int?>(null)
+    var paper by mutableStateOf(PaperPreset.A4)
+    var orientation by mutableStateOf(PaperOrientation.LANDSCAPE)
+    var exportDpi by mutableIntStateOf(300)
+    var draftLoaded by mutableStateOf(false)
+
+    val undoStack = mutableStateListOf<AlbumUndoSnapshot>()
+    val redoStack = mutableStateListOf<AlbumUndoSnapshot>()
+
+    val currentPage: AlbumPageState
+        get() = pages[activePageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))]
+
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
+    private fun captureSnapshot(): AlbumUndoSnapshot = AlbumUndoSnapshot(
+        activePageIndex = activePageIndex,
+        pages = pages.map { pg ->
+            AlbumUndoPageSnapshot(
+                id = pg.id,
+                bgPreset = pg.bgPreset,
+                customBgUri = pg.customBgUri,
+                customBgThumb = pg.customBgThumb,
+                customBgFit = pg.customBgFit,
+                customBgDim = pg.customBgDim,
+                pattern = pg.pattern,
+                frameStyle = pg.frameStyle,
+                shadowEnabled = pg.shadowEnabled,
+                activeTemplate = pg.activeTemplate,
+                nupIndex = pg.nupIndex,
+                items = pg.items.toList(),
+                captions = pg.captions.toList(),
+            )
+        },
+    )
+
+    private fun restoreSnapshot(snap: AlbumUndoSnapshot) {
+        pages.clear()
+        snap.pages.forEach { sp ->
+            val pg = AlbumPageState(sp.id, sp.bgPreset, sp.frameStyle, sp.pattern).apply {
+                customBgUri = sp.customBgUri
+                customBgThumb = sp.customBgThumb
+                customBgFit = sp.customBgFit
+                customBgDim = sp.customBgDim
+                shadowEnabled = sp.shadowEnabled
+                activeTemplate = sp.activeTemplate
+                nupIndex = sp.nupIndex
+                items.addAll(sp.items)
+                captions.addAll(sp.captions)
+            }
+            pages.add(pg)
+        }
+        if (pages.isEmpty()) pages.add(AlbumPageState(id = nextId++))
+        activePageIndex = snap.activePageIndex.coerceIn(0, pages.lastIndex)
+        if (currentPage.items.none { it.id == selectedPhotoId }) selectedPhotoId = null
+        if (currentPage.captions.none { it.id == selectedCaptionId }) selectedCaptionId = currentPage.captions.firstOrNull()?.id
+    }
+
+    fun pushUndo() {
+        undoStack.add(captureSnapshot())
+        while (undoStack.size > 25) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+
+    fun undo() {
+        if (undoStack.isEmpty()) return
+        redoStack.add(captureSnapshot())
+        restoreSnapshot(undoStack.removeAt(undoStack.lastIndex))
+    }
+
+    fun redo() {
+        if (redoStack.isEmpty()) return
+        undoStack.add(captureSnapshot())
+        restoreSnapshot(redoStack.removeAt(redoStack.lastIndex))
+    }
+
+    fun addPage() {
+        if (pages.size >= MAX_ALBUM_PAGES) return
+        pushUndo()
+        val pg = AlbumPageState(
+            id = nextId++,
+            initialBg = AlbumBgPreset.WHITE,
+            initialFrame = currentPage.frameStyle,
+            initialPattern = AlbumPagePattern.SOLID,
+        )
+        pages.add(pg)
+        activePageIndex = pages.lastIndex
+        selectedPhotoId = null
+        selectedCaptionId = null
+    }
+
+    fun deleteCurrentPage() {
+        if (pages.size <= 1) return
+        pushUndo()
+        pages.removeAt(activePageIndex.coerceIn(0, pages.lastIndex))
+        activePageIndex = activePageIndex.coerceIn(0, pages.lastIndex)
+        selectedPhotoId = null
+        selectedCaptionId = currentPage.captions.firstOrNull()?.id
+    }
+
+    fun toDraftFile(): AlbumDraftFile = AlbumDraftFile(
+        paper = paper.name,
+        orientation = orientation.name,
+        exportDpi = exportDpi,
+        nextId = nextId,
+        activePageIndex = activePageIndex,
+        pages = pages.map { pg ->
+            AlbumDraftPage(
+                id = pg.id,
+                bgPreset = pg.bgPreset.name,
+                customBgUri = pg.customBgUri,
+                customBgFit = pg.customBgFit.name,
+                customBgDim = pg.customBgDim,
+                pattern = pg.pattern.name,
+                frameStyle = pg.frameStyle.name,
+                shadowEnabled = pg.shadowEnabled,
+                activeTemplate = pg.activeTemplate.name,
+                nupIndex = pg.nupIndex,
+                items = pg.items.map { it ->
+                    AlbumDraftPhoto(
+                        id = it.id,
+                        uriString = it.uriString,
+                        aspect = it.aspect,
+                        cx = it.cx,
+                        cy = it.cy,
+                        widthFrac = it.widthFrac,
+                        rotationDeg = it.rotationDeg,
+                        zIndex = it.zIndex,
+                        filter = it.filter.name,
+                        note = it.note,
+                    )
+                },
+                captions = pg.captions.map { c ->
+                    AlbumDraftCaption(
+                        id = c.id,
+                        text = c.text,
+                        cx = c.cx,
+                        cy = c.cy,
+                        font = c.font.name,
+                        colorInt = c.colorInt,
+                        gradient = c.gradient.name,
+                        sizeSp = c.sizeSp,
+                        angleDeg = c.angleDeg,
+                        opacity = c.opacity,
+                        bold = c.bold,
+                        italic = c.italic,
+                        bgMode = c.bgMode.name,
+                    )
+                },
+            )
+        },
+    )
+
+    suspend fun saveDraft(context: Context) {
+        AlbumDraftStorage.save(context, toDraftFile())
+    }
+
+    suspend fun loadDraftIfNeeded(context: Context) {
+        if (draftLoaded) return
+        draftLoaded = true
+        val draft = AlbumDraftStorage.load(context) ?: return
+        if (draft.pages.isEmpty()) return
+        if (pages.any { it.items.isNotEmpty() || it.captions.isNotEmpty() || it.customBgUri != null }) return
+
+        paper = runCatching { PaperPreset.valueOf(draft.paper) }.getOrDefault(PaperPreset.A4)
+        orientation = runCatching { PaperOrientation.valueOf(draft.orientation) }.getOrDefault(PaperOrientation.LANDSCAPE)
+        exportDpi = if (draft.exportDpi == 600) 600 else 300
+        nextId = draft.nextId.coerceAtLeast(2)
+
+        val restored = ArrayList<AlbumPageState>(draft.pages.size)
+        for (dp in draft.pages) {
+            val pg = AlbumPageState(
+                id = dp.id,
+                initialBg = runCatching { AlbumBgPreset.valueOf(dp.bgPreset) }.getOrDefault(AlbumBgPreset.CREAM),
+                initialFrame = runCatching { AlbumFrameStyle.valueOf(dp.frameStyle) }.getOrDefault(AlbumFrameStyle.POLAROID),
+                initialPattern = runCatching { AlbumPagePattern.valueOf(dp.pattern) }.getOrDefault(AlbumPagePattern.SOLID),
+            ).apply {
+                customBgFit = runCatching { AlbumBgFit.valueOf(dp.customBgFit) }.getOrDefault(AlbumBgFit.COVER)
+                customBgDim = dp.customBgDim.coerceIn(0f, 0.70f)
+                shadowEnabled = dp.shadowEnabled
+                activeTemplate = runCatching { AlbumTemplate.valueOf(dp.activeTemplate) }.getOrDefault(AlbumTemplate.SCATTER)
+                nupIndex = dp.nupIndex.coerceIn(0, ALBUM_NUP_COUNTS.lastIndex)
+                if (!dp.customBgUri.isNullOrBlank()) {
+                    val bgBmp = runCatching {
+                        PhotoProcessor.decodeUpright(context, Uri.parse(dp.customBgUri), maxDimension = 960)
+                    }.getOrNull()
+                    if (bgBmp != null) {
+                        customBgUri = dp.customBgUri
+                        customBgThumb = bgBmp
+                    }
+                }
+                for (it in dp.items) {
+                    val thumb = runCatching {
+                        PhotoProcessor.decodeUpright(context, Uri.parse(it.uriString), maxDimension = 760)
+                    }.getOrNull() ?: continue
+                    val flt = runCatching { PhotoFilterPreset.valueOf(it.filter) }.getOrDefault(PhotoFilterPreset.ORIGINAL)
+                    val fltThumb = if (flt != PhotoFilterPreset.ORIGINAL) {
+                        runCatching { PhotoProcessor.applyAdjust(thumb, AdjustState(filter = flt)) }.getOrNull()
+                    } else {
+                        null
+                    }
+                    items.add(
+                        AlbumPhotoItem(
+                            id = it.id,
+                            uriString = it.uriString,
+                            thumb = thumb,
+                            filteredThumb = fltThumb,
+                            cachedFilter = flt,
+                            aspect = it.aspect.coerceIn(0.35f, 3.0f),
+                            cx = it.cx.coerceIn(0.05f, 0.95f),
+                            cy = it.cy.coerceIn(0.05f, 0.95f),
+                            widthFrac = it.widthFrac.coerceIn(0.14f, 0.92f),
+                            rotationDeg = it.rotationDeg.coerceIn(-180f, 180f),
+                            zIndex = it.zIndex,
+                            filter = flt,
+                            note = it.note,
+                        ),
+                    )
+                }
+                for (dc in dp.captions) {
+                    captions.add(
+                        AlbumCaptionItem(
+                            id = dc.id,
+                            text = dc.text,
+                            cx = dc.cx.coerceIn(0.05f, 0.95f),
+                            cy = dc.cy.coerceIn(0.05f, 0.95f),
+                            font = runCatching { AlbumCaptionFont.valueOf(dc.font) }.getOrDefault(AlbumCaptionFont.GREAT_VIBES),
+                            colorInt = dc.colorInt,
+                            gradient = runCatching { AlbumTextGradient.valueOf(dc.gradient) }.getOrDefault(AlbumTextGradient.NONE),
+                            sizeSp = dc.sizeSp.coerceIn(9f, 34f),
+                            angleDeg = dc.angleDeg.coerceIn(-45f, 45f),
+                            opacity = dc.opacity.coerceIn(0.2f, 1f),
+                            bold = dc.bold,
+                            italic = dc.italic,
+                            bgMode = runCatching { AlbumCaptionBgMode.valueOf(dc.bgMode) }.getOrDefault(AlbumCaptionBgMode.NONE),
+                        ),
+                    )
+                }
+            }
+            restored.add(pg)
+        }
+        if (restored.isNotEmpty()) {
+            pages.clear()
+            pages.addAll(restored)
+            activePageIndex = draft.activePageIndex.coerceIn(0, pages.lastIndex)
+            selectedCaptionId = currentPage.captions.firstOrNull()?.id
+        }
     }
 }

@@ -313,6 +313,7 @@ private fun PrintBookApp(
                             )
                             PrintBookTab.PHOTO -> PrintBookPhotoStudioTab(
                                 studio = vm.photoStudio,
+                                albumStudio = vm.albumStudio,
                                 onSheetPrefsChanged = vm::persistSheetPrefs,
                                 onExportSaved = { uri, fileName, summary, isPdf ->
                                     vm.recordSavedExport(

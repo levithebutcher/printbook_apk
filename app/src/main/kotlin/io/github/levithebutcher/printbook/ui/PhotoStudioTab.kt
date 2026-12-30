@@ -141,6 +141,7 @@ private enum class SheetLayoutSection { SPACING, GUIDES }
 @Composable
 fun PrintBookPhotoStudioTab(
     studio: PhotoStudioStateHolder,
+    albumStudio: AlbumStudioStateHolder,
     onSheetPrefsChanged: () -> Unit,
     onExportSaved: (uri: Uri, fileName: String, summary: String, isPdf: Boolean) -> Unit,
     onPrintTempPdf: (File) -> Unit,
@@ -729,7 +730,75 @@ fun PrintBookPhotoStudioTab(
                                 }
                             }
                         }
+                        item {
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { studio.stage = StudioStage.ALBUM },
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Box(modifier = Modifier.size(54.dp, 46.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp, 34.dp)
+                                                .align(Alignment.CenterStart)
+                                                .graphicsLayer { rotationZ = -9f }
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(Color.White)
+                                                .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 7.dp),
+                                        ) {
+                                            Box(Modifier.fillMaxSize().background(p.accent1.copy(alpha = 0.72f)))
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp, 34.dp)
+                                                .align(Alignment.CenterEnd)
+                                                .graphicsLayer { rotationZ = 8f }
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(Color.White)
+                                                .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 7.dp),
+                                        ) {
+                                            Box(Modifier.fillMaxSize().background(p.accent2.copy(alpha = 0.80f)))
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Album", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "Freeform",
+                                                color = p.textMuted,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .border(1.dp, p.glassBorder, CircleShape)
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                        Text(
+                                            "Multiple photos, drag, rotate & memories sheet",
+                                            color = p.textMuted,
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                    Text("›", color = p.textMuted, fontSize = 20.sp)
+                                }
+                            }
+                        }
                     }
+                }
+
+                // ── DEDICATED FREEFORM ALBUM STUDIO ──────────────────────────
+                StudioStage.ALBUM -> {
+                    PrintBookAlbumStudioScreen(
+                        album = albumStudio,
+                        onBack = { studio.stage = StudioStage.PICK },
+                        onExportSaved = onExportSaved,
+                        onPrintTempPdf = onPrintTempPdf,
+                    )
                 }
 
                 // ── STAGE 2: CLEAN STICKY PREVIEW + 4 TABS ───────────────────
