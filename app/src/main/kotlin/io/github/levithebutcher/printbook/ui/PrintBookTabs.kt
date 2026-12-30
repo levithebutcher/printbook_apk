@@ -220,7 +220,7 @@ fun PrintBookHomeTab(
         } else {
             items(recentFiles, key = { it.uriString }) { file ->
                 GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     onClick = { previewFile = file },
                 ) {
                     Row(
@@ -427,7 +427,8 @@ private fun RecentFilePreviewDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
+                    GlassSecondaryButton(
+                        text = "Share",
                         onClick = {
                             runCatching {
                                 val uri = Uri.parse(file.uriString)
@@ -443,19 +444,15 @@ private fun RecentFilePreviewDialog(
                                 context.startActivity(Intent.createChooser(send, "Share file"))
                             }
                         },
-                        modifier = Modifier.weight(1f).height(46.dp),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Text("Share", color = fg, fontWeight = FontWeight.SemiBold)
-                    }
-                    Button(
+                        height = 46.dp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GlassPrimaryButton(
+                        text = "Print",
                         onClick = onPrint,
-                        modifier = Modifier.weight(1f).height(46.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                    ) {
-                        Text("Print", color = if (p.isLight) Color.White else Color(0xFF081018), fontWeight = FontWeight.SemiBold)
-                    }
+                        height = 46.dp,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -539,15 +536,11 @@ fun PrintBookPrintTab(
                             color = p.textMuted,
                             fontSize = 12.sp,
                         )
-                        Button(
+                        GlassPrimaryButton(
+                            text = "+ ${stringResource(R.string.home_add_printer)}",
                             onClick = onAddPrinter,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = if (p.isLight) Color.White else Color(0xFF081018))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.home_add_printer), color = if (p.isLight) Color.White else Color(0xFF081018))
-                        }
+                            height = 46.dp,
+                        )
                     }
                 }
             }
@@ -558,6 +551,7 @@ fun PrintBookPrintTab(
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .animateItem()
                         .then(if (selected) Modifier.border(1.5.dp, p.accent1, RoundedCornerShape(20.dp)) else Modifier),
                     onClick = { onSelect(printer.id) },
                 ) {
@@ -588,30 +582,22 @@ fun PrintBookPrintTab(
             }
 
             item {
-                OutlinedButton(
+                GlassSecondaryButton(
+                    text = "+ ${stringResource(R.string.home_add_printer)}",
                     onClick = onAddPrinter,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = p.accent1, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.home_add_printer), color = p.accent1)
-                }
+                    height = 46.dp,
+                    textColor = p.accent1,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             item {
-                Button(
+                GlassPrimaryButton(
+                    text = stringResource(R.string.home_print_document),
                     onClick = onPickDocument,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                ) {
-                    Text(
-                        stringResource(R.string.home_print_document),
-                        color = if (p.isLight) Color.White else Color(0xFF081018),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                    height = 50.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

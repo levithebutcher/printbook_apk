@@ -22,12 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,24 +72,14 @@ fun PrintBookSettingsScreen(
         }.getOrNull() ?: "0.2.0"
     }
     var showClearConfirm by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(p.surface)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        // Top bar
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    GlassBackdrop {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = p.textPrimary)
-            }
-            Text("Settings", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        }
-        HorizontalDivider(color = p.glassBorder)
+            GlassTopBar(title = "Settings", onBack = onBack)
 
         Column(
             modifier = Modifier
@@ -223,41 +211,19 @@ fun PrintBookSettingsScreen(
             }
         }
     }
+    }
 
     if (showClearConfirm) {
-        Dialog(onDismissRequest = { showClearConfirm = false }) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.background(p.surfaceElevated.copy(alpha = 0.96f)).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text("Clear Recent Files?", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Removes the list from Home only. Your saved files in Documents/Pictures stay safe on your device.",
-                        color = p.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ActionPillButton("Cancel", Modifier.weight(1f)) { showClearConfirm = false }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(p.error.copy(alpha = 0.18f))
-                                .border(1.dp, p.error.copy(alpha = 0.5f), CircleShape)
-                                .clickable {
-                                    showClearConfirm = false
-                                    onClearRecents()
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("Clear", color = p.error, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        }
+        GlassConfirmDialog(
+            title = "Clear Recent Files?",
+            message = "Removes the list from Home only. Your saved files in Documents/Pictures stay safe on your device.",
+            confirmLabel = "Clear",
+            onConfirm = {
+                showClearConfirm = false
+                onClearRecents()
+            },
+            onDismiss = { showClearConfirm = false },
+        )
     }
 }
 
@@ -278,23 +244,14 @@ fun PrintBookAboutScreen(
     val p = LocalPrintBookPalette.current
     var activeDialog by remember { mutableStateOf<AboutDialogKind?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(p.surface)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    GlassBackdrop {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = p.textPrimary)
-            }
-            Text("About", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        }
-        HorizontalDivider(color = p.glassBorder)
+            GlassTopBar(title = "About", onBack = onBack)
 
         Column(
             modifier = Modifier
@@ -402,6 +359,7 @@ fun PrintBookAboutScreen(
                 }
             }
         }
+    }
     }
 
     when (activeDialog) {
@@ -511,13 +469,7 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     val p = LocalPrintBookPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = p.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(p.surfaceElevated)
-                .border(1.dp, p.glassBorder, RoundedCornerShape(18.dp)),
-        ) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
             content()
         }
     }
@@ -529,18 +481,7 @@ private fun ActionPillButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val p = LocalPrintBookPalette.current
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(p.accent1.copy(alpha = 0.14f))
-            .border(1.dp, p.accent1.copy(alpha = 0.34f), CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    }
+    GlassSecondaryButton(text = label, onClick = onClick, height = 44.dp, modifier = modifier)
 }
 
 @Composable

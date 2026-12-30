@@ -8,8 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -681,7 +687,18 @@ fun PrintBookPhotoStudioTab(
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = studio.stage,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                val spec = tween<IntOffset>(240, easing = FastOutSlowInEasing)
+                val fade = tween<Float>(200, easing = FastOutSlowInEasing)
+                if (forward) {
+                    (slideInHorizontally(spec) { it / 6 } + fadeIn(fade)) togetherWith
+                        (slideOutHorizontally(spec) { -it / 10 } + fadeOut(fade))
+                } else {
+                    (slideInHorizontally(spec) { -it / 6 } + fadeIn(fade)) togetherWith
+                        (slideOutHorizontally(spec) { it / 10 } + fadeOut(fade))
+                }
+            },
             label = "photo-stage",
         ) { currentStage ->
             when (currentStage) {
@@ -803,38 +820,28 @@ fun PrintBookPhotoStudioTab(
 
                 // ── STAGE 2: CLEAN STICKY PREVIEW + 4 TABS ───────────────────
                 StudioStage.EDIT -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        GlassTopBar(
+                            title = "Edit Photo",
+                            onBack = { studio.stage = StudioStage.PICK },
                         ) {
-                            TextButton(onClick = { studio.stage = StudioStage.PICK }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Text("Change", color = p.textMuted, fontSize = 12.sp)
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                TextButton(onClick = ::doUndo, enabled = undoEnabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                    Text("↶", color = if (undoEnabled) p.textPrimary else p.textMuted.copy(alpha = 0.35f), fontSize = 18.sp)
-                                }
-                                TextButton(onClick = ::doRedo, enabled = redoEnabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                    Text("↷", color = if (redoEnabled) p.textPrimary else p.textMuted.copy(alpha = 0.35f), fontSize = 18.sp)
-                                }
-                                TextButton(onClick = ::doResetTab, enabled = resetEnabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                    Text("Reset", color = if (resetEnabled) p.accent1 else p.textMuted.copy(alpha = 0.35f), fontSize = 12.sp)
+                            GlassCircleIconButton(label = "↶", enabled = undoEnabled, onClick = ::doUndo)
+                            GlassCircleIconButton(label = "↷", enabled = redoEnabled, onClick = ::doRedo)
+                            if (resetEnabled) {
+                                TextButton(onClick = ::doResetTab, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                    Text("Reset", color = p.accent1, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
-                            Button(
+                            GlassPrimaryButton(
+                                text = "Sheet",
                                 onClick = { studio.stage = StudioStage.SHEET },
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                            ) {
-                                Text("Sheet", color = if (p.isLight) Color.White else Color(0xFF081018), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                                height = 34.dp,
+                            )
                         }
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
 
                         // Clean Sticky Preview
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -1376,29 +1383,24 @@ fun PrintBookPhotoStudioTab(
                                 }
                             }
                         }
+                        }
                     }
                 }
 
                 // ── STAGE 3: PRINT SHEET ─────────────────────────────────────
                 StudioStage.SHEET -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 110.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                TextButton(onClick = { studio.stage = StudioStage.EDIT }) {
-                                    Text("‹ Edit", color = p.textMuted, fontSize = 13.sp)
-                                }
-                                Text("Print Sheet", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${sheetPlacements.size} / $freeSlotCount", color = p.accent1, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            }
+                    Column(Modifier.fillMaxSize()) {
+                        GlassTopBar(
+                            title = "Print Sheet",
+                            onBack = { studio.stage = StudioStage.EDIT },
+                        ) {
+                            Text("${sheetPlacements.size} / $freeSlotCount", color = p.accent1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
 
                         // Interactive Paper Grid
                         item {
@@ -1561,28 +1563,26 @@ fun PrintBookPhotoStudioTab(
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text("Paper", color = p.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                         SegmentedCapsule(
-                                            items = PaperOrientation.entries,
-                                            selected = studio.orientation,
-                                            labelOf = { it.label },
+                                            items = PaperPreset.entries,
+                                            selected = studio.paper,
+                                            labelOf = { if (it == PaperPreset.LETTER) "Ltr" else it.label },
                                             onSelect = {
-                                                studio.orientation = it
+                                                studio.paper = it
                                                 onSheetPrefsChanged()
                                             },
-                                            modifier = Modifier.width(168.dp),
+                                            modifier = Modifier.weight(1f),
                                         )
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        PaperPreset.entries.forEach { preset ->
-                                            ChipPill(preset.label, preset == studio.paper, Modifier.weight(1f)) {
-                                                studio.paper = preset
+                                        GlassOrientationToggle(
+                                            isPortrait = studio.orientation == PaperOrientation.PORTRAIT,
+                                            onSelectPortrait = { isPort ->
+                                                studio.orientation = if (isPort) PaperOrientation.PORTRAIT else PaperOrientation.LANDSCAPE
                                                 onSheetPrefsChanged()
-                                            }
-                                        }
+                                            },
+                                        )
                                     }
 
                                     Text("Photo Size", color = p.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -1773,55 +1773,37 @@ fun PrintBookPhotoStudioTab(
                         // Save | Print
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
+                                GlassSecondaryButton(
+                                    text = "Save",
                                     onClick = { showSavePopup = true },
                                     enabled = !isExporting && sheetPlacements.isNotEmpty(),
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    Text("Save", color = p.textPrimary, fontWeight = FontWeight.SemiBold)
-                                }
-                                Button(
+                                    height = 50.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GlassPrimaryButton(
+                                    text = "Print",
                                     onClick = { exportSheetFile(SheetExportFormat.PDF, thenPrint = true) },
                                     enabled = !isExporting && sheetPlacements.isNotEmpty(),
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                                ) {
-                                    if (isExporting) {
-                                        CircularProgressIndicator(strokeWidth = 2.dp, color = if (p.isLight) Color.White else Color(0xFF081018), modifier = Modifier.size(18.dp))
-                                    } else {
-                                        Text("Print", color = if (p.isLight) Color.White else Color(0xFF081018), fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
+                                    loading = isExporting,
+                                    height = 50.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
+                    }
                     }
                 }
             }
         }
 
-        // Transient floating toast pill
-        AnimatedVisibility(
-            visible = statusMessage != null || errorMessage != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
+        // Theme-aware floating toast pill
+        GlassToastBanner(
+            message = errorMessage ?: statusMessage,
+            isError = errorMessage != null,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 48.dp, start = 20.dp, end = 20.dp),
-        ) {
-            val isErr = errorMessage != null
-            val msg = errorMessage ?: statusMessage.orEmpty()
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xE618181B))
-                    .border(1.dp, if (isErr) p.error.copy(alpha = 0.6f) else p.success.copy(alpha = 0.55f), CircleShape)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Text(msg, color = if (isErr) p.error else p.success, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        }
+                .padding(top = 52.dp, start = 20.dp, end = 20.dp),
+        )
     }
 
     // Full-screen pinch-zoom viewer (no Zoom slider!)
@@ -1861,69 +1843,17 @@ fun PrintBookPhotoStudioTab(
         )
     }
 
-    // Save / Share Popup (saves publicly to Pictures/PrintBook or Documents/PrintBook!)
     if (showSavePopup) {
-        Dialog(onDismissRequest = { showSavePopup = false }) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .background(p.surfaceElevated.copy(alpha = 0.96f))
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Save Sheet As", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { showSavePopup = false }, contentPadding = PaddingValues(0.dp)) {
-                            Text("✕", color = p.textMuted, fontSize = 15.sp)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Print Quality", color = p.textMuted, fontSize = 12.sp)
-                        SegmentedCapsule(
-                            items = listOf(300, 600),
-                            selected = studio.exportDpi,
-                            labelOf = { "$it DPI" },
-                            onSelect = {
-                                studio.exportDpi = it
-                                onSheetPrefsChanged()
-                            },
-                            modifier = Modifier.width(156.dp),
-                        )
-                    }
-
-                    SheetExportFormat.entries.forEach { fmt ->
-                        val folderHint = if (fmt == SheetExportFormat.PDF) "Documents/PrintBook" else "Pictures/PrintBook"
-                        GlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { exportSheetFile(fmt, thenPrint = false, thenShare = false) }
-                                    .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(fmt.title, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${fmt.subtitle} • $folderHint", color = p.textMuted, fontSize = 10.sp)
-                                }
-                                TextButton(onClick = { exportSheetFile(fmt, thenPrint = false, thenShare = true) }) {
-                                    Text("Share", color = p.accent1, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        GlassSaveExportDialog(
+            title = "Save Sheet As",
+            dpi = studio.exportDpi,
+            onDpiChange = {
+                studio.exportDpi = it
+                onSheetPrefsChanged()
+            },
+            onSelectFormat = { fmt, share -> exportSheetFile(fmt, thenPrint = false, thenShare = share) },
+            onDismiss = { showSavePopup = false },
+        )
     }
 }
 
@@ -1935,41 +1865,13 @@ private fun <T> SegmentedCapsule(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = LocalPrintBookPalette.current
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.72f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        items.forEach { item ->
-            val isSel = item == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(if (isSel) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(
-                        width = if (isSel) 1.dp else 0.dp,
-                        color = if (isSel) p.accent1.copy(alpha = 0.78f) else Color.Transparent,
-                        shape = CircleShape,
-                    )
-                    .clickable { onSelect(item) }
-                    .padding(vertical = 6.dp, horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = labelOf(item),
-                    color = if (isSel) p.textPrimary else p.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    GlassSegmentedCapsule(
+        items = items,
+        selected = selected,
+        labelOf = labelOf,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -1980,6 +1882,11 @@ private fun AccordionHeader(
     onClick: () -> Unit,
 ) {
     val p = LocalPrintBookPalette.current
+    val chevRot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "photo-acc-chev",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1992,12 +1899,17 @@ private fun AccordionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            text = if (badge != null) "$badge ${if (expanded) "▴" else "▾"}" else if (expanded) "▴" else "▾",
-            color = if (badge != null) p.accent1 else p.textMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (badge != null) {
+                Text(badge, color = p.accent1, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
+            Text(
+                text = "▾",
+                color = if (badge != null) p.accent1 else p.textMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.graphicsLayer { rotationZ = chevRot },
+            )
+        }
     }
 }
 
@@ -2068,14 +1980,6 @@ private fun FullscreenPhotoDialog(
                         TextButton(onClick = onRedo, enabled = redoEnabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
                             Text("↷", color = if (redoEnabled) Color.White else Color(0xFF52525B), fontSize = 18.sp)
                         }
-                    }
-                    Button(
-                        onClick = onDismiss,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF4F4F5)),
-                    ) {
-                        Text("Done", color = Color(0xFF09090B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

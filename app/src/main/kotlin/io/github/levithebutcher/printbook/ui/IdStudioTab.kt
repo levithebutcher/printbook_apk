@@ -9,8 +9,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -480,10 +484,23 @@ fun PrintBookIdStudioTab(
     val previewFrontBmp = if (studio.frontFlat != null) (studio.frontPreview ?: studio.frontFlat) else (studio.backPreview ?: studio.backFlat)
     val previewBackBmp = if (studio.frontFlat != null) (studio.backPreview ?: studio.backFlat) else null
 
+    var showResetConfirm by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = if (!hasAnyCard) IdStage.PICK else studio.stage,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                val spec = tween<IntOffset>(240, easing = FastOutSlowInEasing)
+                val fade = tween<Float>(200, easing = FastOutSlowInEasing)
+                if (forward) {
+                    (slideInHorizontally(spec) { it / 6 } + fadeIn(fade)) togetherWith
+                        (slideOutHorizontally(spec) { -it / 10 } + fadeOut(fade))
+                } else {
+                    (slideInHorizontally(spec) { -it / 6 } + fadeIn(fade)) togetherWith
+                        (slideOutHorizontally(spec) { it / 10 } + fadeOut(fade))
+                }
+            },
             label = "id-stage",
         ) { currentStage ->
             when (currentStage) {
@@ -523,13 +540,12 @@ fun PrintBookIdStudioTab(
                             }
                         }
                         item {
-                            OutlinedButton(
+                            GlassSecondaryButton(
+                                text = "Print an Existing ID PDF",
                                 onClick = onPickExistingPdf,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(16.dp),
-                            ) {
-                                Text("Print an Existing ID PDF", color = p.textPrimary, fontWeight = FontWeight.Medium)
-                            }
+                                height = 48.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -537,24 +553,11 @@ fun PrintBookIdStudioTab(
                 // ── STAGE 2: STICKY LIVE PREVIEW + SCROLLABLE CONTROLS ───────────────
                 IdStage.STUDIO -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        // Clean header: Change | ID Card Studio (File/Cam)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        GlassTopBar(
+                            title = "ID Card Studio",
+                            onBack = { showResetConfirm = true },
                         ) {
-                            TextButton(onClick = { studio.resetAll() }) {
-                                Text("Change", color = p.textMuted, fontSize = 12.sp)
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                modifier = Modifier.padding(end = 4.dp),
-                            ) {
-                                Text("ID Card Studio", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                IdSourceTogglePill(source = studio.lastSource, onToggle = ::toggleSourceMode)
-                            }
-                            Spacer(Modifier.width(52.dp))
+                            IdSourceTogglePill(source = studio.lastSource, onToggle = ::toggleSourceMode)
                         }
 
                         // Sticky Live Paper Preview (tap anywhere on paper -> Full-Screen Zoom; no overlay button!)
@@ -627,17 +630,28 @@ fun PrintBookIdStudioTab(
                                         )
                                         HorizontalDivider(color = p.glassBorder)
                                         val isCustom = studio.brightness != 0f || studio.contrast != 1f || studio.sharpness > 0.01f
+                                        val enhChev by androidx.compose.animation.core.animateFloatAsState(
+                                            targetValue = if (enhanceOpen) 180f else 0f,
+                                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 420f),
+                                            label = "id-enh-chev",
+                                        )
                                         Row(
                                             modifier = Modifier.fillMaxWidth().clickable { enhanceOpen = !enhanceOpen },
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text("Enhance", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                text = if (isCustom) "Custom ${if (enhanceOpen) "▴" else "▾"}" else if (enhanceOpen) "▴" else "▾",
-                                                color = if (isCustom) p.accent1 else p.textMuted,
-                                                fontSize = 11.sp,
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                if (isCustom) {
+                                                    Text("Custom", color = p.accent1, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                                }
+                                                Text(
+                                                    text = "▾",
+                                                    color = if (isCustom) p.accent1 else p.textMuted,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.graphicsLayer { rotationZ = enhChev },
+                                                )
+                                            }
                                         }
                                         AnimatedVisibility(visible = enhanceOpen) {
                                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -762,60 +776,47 @@ fun PrintBookIdStudioTab(
                                 }
                             }
 
-                            // Collapsible Layout Options (Cut Guides only — duplicate Border removed!)
+                            // Collapsible Layout Options (Cut Guides & Watermark — rotating chevron!)
                             item {
-                                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                                    Column {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().clickable { layoutOptsOpen = !layoutOptsOpen }.padding(horizontal = 14.dp, vertical = 12.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text("Layout Options", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                            val summary = listOfNotNull(
-                                                studio.cutStyle.label,
-                                                if (studio.watermarkEnabled) "Watermark" else null,
-                                            ).joinToString(" • ")
-                                            Text("$summary ${if (layoutOptsOpen) "▴" else "▾"}", color = p.textMuted, fontSize = 11.sp)
-                                        }
-                                        AnimatedVisibility(visible = layoutOptsOpen) {
-                                            Column(
-                                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
-                                                HorizontalDivider(color = p.glassBorder)
-                                                IdIntSlider("Card Gap", studio.gapMm.roundToInt(), 0..12, "mm") {
-                                                    studio.gapMm = it.toDouble()
-                                                }
-                                                IdIntSlider("Edge Margin", studio.marginMm.roundToInt(), 0..16, "mm") {
-                                                    studio.marginMm = it.toDouble()
-                                                }
-                                                Text("Cut Guides", color = p.textMuted, fontSize = 11.sp)
-                                                GlassCapsule(
-                                                    items = CutGuideStyle.entries,
-                                                    selected = studio.cutStyle,
-                                                    labelOf = { it.label },
-                                                    onSelect = { studio.cutStyle = it },
-                                                )
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth().clickable { studio.watermarkEnabled = !studio.watermarkEnabled },
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                ) {
-                                                    Text("KYC Watermark", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                    Switch(checked = studio.watermarkEnabled, onCheckedChange = { studio.watermarkEnabled = it })
-                                                }
-                                                if (studio.watermarkEnabled) {
-                                                    OutlinedTextField(
-                                                        value = studio.watermarkText,
-                                                        onValueChange = { studio.watermarkText = it.take(42) },
-                                                        label = { Text("Watermark text") },
-                                                        singleLine = true,
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                    )
-                                                }
-                                            }
-                                        }
+                                val summary = listOfNotNull(
+                                    studio.cutStyle.label,
+                                    if (studio.watermarkEnabled) "Watermark" else null,
+                                ).joinToString(" • ")
+                                GlassAccordionCard(
+                                    title = "Layout Options",
+                                    badge = summary,
+                                    expanded = layoutOptsOpen,
+                                    onToggle = { layoutOptsOpen = !layoutOptsOpen },
+                                ) {
+                                    IdIntSlider("Card Gap", studio.gapMm.roundToInt(), 0..12, "mm") {
+                                        studio.gapMm = it.toDouble()
+                                    }
+                                    IdIntSlider("Edge Margin", studio.marginMm.roundToInt(), 0..16, "mm") {
+                                        studio.marginMm = it.toDouble()
+                                    }
+                                    Text("Cut Guides", color = p.textMuted, fontSize = 11.sp)
+                                    GlassCapsule(
+                                        items = CutGuideStyle.entries,
+                                        selected = studio.cutStyle,
+                                        labelOf = { it.label },
+                                        onSelect = { studio.cutStyle = it },
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable { studio.watermarkEnabled = !studio.watermarkEnabled },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("KYC Watermark", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        Switch(checked = studio.watermarkEnabled, onCheckedChange = { studio.watermarkEnabled = it })
+                                    }
+                                    if (studio.watermarkEnabled) {
+                                        OutlinedTextField(
+                                            value = studio.watermarkText,
+                                            onValueChange = { studio.watermarkText = it.take(42) },
+                                            label = { Text("Watermark text") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
                                     }
                                 }
                             }
@@ -823,27 +824,21 @@ fun PrintBookIdStudioTab(
                             // Save | Print
                             item {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    OutlinedButton(
+                                    GlassSecondaryButton(
+                                        text = "Save",
                                         onClick = { showSavePopup = true },
                                         enabled = !isExporting && hasAnyCard,
-                                        modifier = Modifier.weight(1f).height(50.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                    ) {
-                                        Text("Save", color = p.textPrimary, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    Button(
+                                        height = 50.dp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    GlassPrimaryButton(
+                                        text = "Print",
                                         onClick = { exportId(SheetExportFormat.PDF, thenPrint = true) },
                                         enabled = !isExporting && hasAnyCard,
-                                        modifier = Modifier.weight(1f).height(50.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                                    ) {
-                                        if (isExporting) {
-                                            CircularProgressIndicator(strokeWidth = 2.dp, color = if (p.isLight) Color.White else Color(0xFF081018), modifier = Modifier.size(18.dp))
-                                        } else {
-                                            Text("Print", color = if (p.isLight) Color.White else Color(0xFF081018), fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
+                                        loading = isExporting,
+                                        height = 50.dp,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
                             }
                         }
@@ -852,44 +847,30 @@ fun PrintBookIdStudioTab(
             }
         }
 
-        AnimatedVisibility(
+        GlassLoadingOverlay(
             visible = isDetecting,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            text = "Detecting card…",
             modifier = Modifier.align(Alignment.Center),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xD818181B))
-                    .border(1.dp, p.glassBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, color = p.accent1, modifier = Modifier.size(18.dp))
-                    Text("Detecting card…", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
+        )
 
-        AnimatedVisibility(
-            visible = statusMessage != null || errorMessage != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp, start = 20.dp, end = 20.dp),
-        ) {
-            val isErr = errorMessage != null
-            val msg = errorMessage ?: statusMessage.orEmpty()
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xE618181B))
-                    .border(1.dp, if (isErr) p.error.copy(alpha = 0.6f) else p.success.copy(alpha = 0.55f), CircleShape)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Text(msg, color = if (isErr) p.error else p.success, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        }
+        GlassToastBanner(
+            message = errorMessage ?: statusMessage,
+            isError = errorMessage != null,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 52.dp, start = 20.dp, end = 20.dp),
+        )
+    }
+
+    if (showResetConfirm) {
+        GlassConfirmDialog(
+            title = "Start New ID Card?",
+            message = "Current Front/Back scans and layout adjustments will be cleared.",
+            confirmLabel = "Reset",
+            onConfirm = {
+                showResetConfirm = false
+                studio.resetAll()
+            },
+            onDismiss = { showResetConfirm = false },
+        )
     }
 
     // Scanner-style 4-corner + 4-edge perspective cropper (NO redundant Auto Detect!)
@@ -941,52 +922,13 @@ fun PrintBookIdStudioTab(
     }
 
     if (showSavePopup) {
-        Dialog(onDismissRequest = { showSavePopup = false }) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.background(p.surfaceElevated.copy(alpha = 0.96f)).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Save ID Sheet As", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { showSavePopup = false }, contentPadding = PaddingValues(0.dp)) {
-                            Text("✕", color = p.textMuted, fontSize = 15.sp)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Print Quality", color = p.textMuted, fontSize = 12.sp)
-                        GlassCapsule(
-                            items = listOf(300, 600),
-                            selected = studio.exportDpi,
-                            labelOf = { "$it DPI" },
-                            onSelect = { studio.exportDpi = it },
-                            modifier = Modifier.width(156.dp),
-                        )
-                    }
-                    SheetExportFormat.entries.forEach { fmt ->
-                        val folder = if (fmt == SheetExportFormat.PDF) "Documents/PrintBook" else "Pictures/PrintBook"
-                        GlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { exportId(fmt, thenPrint = false, thenShare = false) }
-                                    .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(fmt.title, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${fmt.subtitle} • $folder", color = p.textMuted, fontSize = 10.sp)
-                                }
-                                TextButton(onClick = { exportId(fmt, thenPrint = false, thenShare = true) }) {
-                                    Text("Share", color = p.accent1, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        GlassSaveExportDialog(
+            title = "Save ID Sheet As",
+            dpi = studio.exportDpi,
+            onDpiChange = { studio.exportDpi = it },
+            onSelectFormat = { fmt, share -> exportId(fmt, thenPrint = false, thenShare = share) },
+            onDismiss = { showSavePopup = false },
+        )
     }
 }
 
@@ -1500,39 +1442,13 @@ private fun IdSlotPickerCard(
 
 @Composable
 private fun IdOrientationCapsule(selected: IdPaperOrientation, onToggle: () -> Unit) {
-    val p = LocalPrintBookPalette.current
-    val port = selected == IdPaperOrientation.PORTRAIT
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.65f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .clickable(onClick = onToggle)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(if (port) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                .border(if (port) 1.dp else 0.dp, if (port) p.accent1.copy(alpha = 0.78f) else Color.Transparent, CircleShape)
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("▯", color = if (port) p.textPrimary else p.textMuted, fontSize = 12.sp)
-        }
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(if (!port) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                .border(if (!port) 1.dp else 0.dp, if (!port) p.accent1.copy(alpha = 0.78f) else Color.Transparent, CircleShape)
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("▭", color = if (!port) p.textPrimary else p.textMuted, fontSize = 12.sp)
-        }
-    }
+    GlassOrientationToggle(
+        isPortrait = selected == IdPaperOrientation.PORTRAIT,
+        onSelectPortrait = { isPort ->
+            val want = if (isPort) IdPaperOrientation.PORTRAIT else IdPaperOrientation.LANDSCAPE
+            if (want != selected) onToggle()
+        },
+    )
 }
 
 @Composable
@@ -1543,37 +1459,13 @@ private fun <T> GlassCapsule(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    val p = LocalPrintBookPalette.current
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.65f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        items.forEach { item ->
-            val sel = item == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(if (sel) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(if (sel) 1.dp else 0.dp, if (sel) p.accent1.copy(alpha = 0.78f) else Color.Transparent, CircleShape)
-                    .clickable { onSelect(item) }
-                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = labelOf(item),
-                    color = if (sel) p.textPrimary else p.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    GlassSegmentedCapsule(
+        items = items,
+        selected = selected,
+        labelOf = labelOf,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -1594,18 +1486,7 @@ private fun GlassActionPill(text: String, modifier: Modifier = Modifier, onClick
 
 @Composable
 private fun GlassMiniRound(label: String, enabled: Boolean, onClick: () -> Unit) {
-    val p = LocalPrintBookPalette.current
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.68f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = if (enabled) p.textPrimary else p.textMuted.copy(alpha = 0.35f), fontSize = 15.sp)
-    }
+    GlassCircleIconButton(label = label, enabled = enabled, size = 30.dp, fontSizeSp = 15, onClick = onClick)
 }
 
 @Composable

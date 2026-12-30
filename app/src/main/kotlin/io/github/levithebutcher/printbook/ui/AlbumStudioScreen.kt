@@ -4,9 +4,15 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -160,6 +166,8 @@ fun PrintBookAlbumStudioScreen(
     var pendingSwapPhotoId by remember { mutableStateOf<Int?>(null) }
     var snapCenterV by remember { mutableStateOf(false) }
     var snapCenterH by remember { mutableStateOf(false) }
+    var isDragging by remember { mutableStateOf(false) }
+    var draftEpoch by remember { mutableStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -169,8 +177,10 @@ fun PrintBookAlbumStudioScreen(
         album.loadDraftIfNeeded(context)
     }
 
-    // Debounced auto-save draft whenever layout, frames, backgrounds, pages or captions change
+    // Debounced auto-save draft — paused during active touch drags so 60/120fps dragging never hashes lists
     val draftSig = remember(
+        draftEpoch,
+        isDragging,
         album.paper,
         album.orientation,
         album.exportDpi,
@@ -185,14 +195,20 @@ fun PrintBookAlbumStudioScreen(
         pg.shadowEnabled,
         pg.activeTemplate,
         pg.nupIndex,
-        pg.items.toList(),
-        pg.captions.toList(),
+        pg.items.size,
+        pg.captions.size,
     ) {
-        System.identityHashCode(pg) to (pg.items.hashCode() * 31 + pg.captions.hashCode() + pg.bgPreset.ordinal * 7 + pg.frameStyle.ordinal * 13 + pg.pattern.ordinal * 17 + (pg.customBgDim * 100).roundToInt() + (pg.customBgUri?.hashCode() ?: 0) + pg.customBgFit.ordinal * 3 + if (pg.shadowEnabled) 1 else 0)
+        if (isDragging) -1 else (
+            draftEpoch * 37 + pg.items.size * 7 + pg.captions.size * 13 +
+                pg.bgPreset.ordinal * 3 + pg.frameStyle.ordinal * 17 + pg.pattern.ordinal * 19 +
+                (pg.customBgDim * 100).roundToInt() + (pg.customBgUri?.hashCode() ?: 0) +
+                pg.customBgFit.ordinal * 5 + album.paper.ordinal * 11 + album.orientation.ordinal * 23 +
+                album.activePageIndex * 29 + if (pg.shadowEnabled) 1 else 0
+            )
     }
     LaunchedEffect(draftSig) {
-        if (!album.draftLoaded) return@LaunchedEffect
-        delay(450L)
+        if (!album.draftLoaded || isDragging) return@LaunchedEffect
+        delay(500L)
         album.saveDraft(context)
     }
 
@@ -439,33 +455,20 @@ fun PrintBookAlbumStudioScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header: Back | Undo/Redo | Album Studio | Clean Preview | + Photo
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // Unified GlassTopBar
+            GlassTopBar(
+                title = "Album",
+                onBack = onBack,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("‹", color = p.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                    }
-                    RoundIconPill("↶", enabled = album.canUndo) { album.undo() }
-                    RoundIconPill("↷", enabled = album.canRedo) { album.redo() }
-                }
-                Text("Album Studio", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    RoundIconPill("👁", enabled = true) { showCleanPreview = true }
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(p.accent1.copy(alpha = 0.22f))
-                            .border(1.dp, p.accent1.copy(alpha = 0.72f), CircleShape)
-                            .clickable { showAddMenu = true }
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
-                    ) {
-                        Text("+ Photo", color = p.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                RoundIconPill("↶", enabled = album.canUndo) { album.undo(); draftEpoch++ }
+                RoundIconPill("↷", enabled = album.canRedo) { album.redo(); draftEpoch++ }
+                RoundIconPill("👁", enabled = true) { showCleanPreview = true }
+                GlassPrimaryButton(
+                    text = "+",
+                    onClick = { showAddMenu = true },
+                    height = 30.dp,
+                    modifier = Modifier.width(46.dp),
+                )
             }
 
             // Multi-page strip
@@ -537,71 +540,93 @@ fun PrintBookAlbumStudioScreen(
                 val boardWdp = min(maxW, maxH * sheetAspect)
                 val boardHdp = boardWdp / sheetAspect
 
-                AlbumSheetBoard(
-                    page = pg,
-                    boardWdp = boardWdp,
-                    boardHdp = boardHdp,
-                    interactive = true,
-                    selectedPhotoId = album.selectedPhotoId,
-                    selectedCaptionId = if (activeTab == AlbumSubTab.TEXT) selectedCaption?.id else null,
-                    snapV = snapCenterV,
-                    snapH = snapCenterH,
-                    onEmptyTap = { showAddMenu = true },
-                    onBoardTap = { album.selectedPhotoId = null },
-                    onSelectPhoto = { id ->
-                        album.selectedPhotoId = id
-                        activeTab = AlbumSubTab.PHOTO
-                        val topZ = (pg.items.maxOfOrNull { it.zIndex } ?: 0)
-                        val cur = pg.items.firstOrNull { it.id == id }
-                        if (cur != null && cur.zIndex < topZ) updatePhoto(id) { it.copy(zIndex = topZ + 1) }
-                    },
-                    onTransformPhoto = { id, panX, panY, zoom, rot, bwPx, bhPx ->
-                        updatePhoto(id) { cur ->
-                            val rad = Math.toRadians(cur.rotationDeg.toDouble())
-                            val rx = (panX * cos(rad) - panY * sin(rad)).toFloat()
-                            val ry = (panX * sin(rad) + panY * cos(rad)).toFloat()
-                            var ncx = (cur.cx + rx / bwPx).coerceIn(0.05f, 0.95f)
-                            var ncy = (cur.cy + ry / bhPx).coerceIn(0.05f, 0.95f)
-                            val sv = abs(ncx - 0.50f) < 0.022f && abs(zoom - 1f) < 0.01f
-                            val sh = abs(ncy - 0.50f) < 0.022f && abs(zoom - 1f) < 0.01f
-                            if (sv) ncx = 0.50f
-                            if (sh) ncy = 0.50f
-                            snapCenterV = sv
-                            snapCenterH = sh
-                            cur.copy(
-                                cx = ncx,
-                                cy = ncy,
-                                widthFrac = (cur.widthFrac * zoom).coerceIn(0.14f, 0.92f),
-                                rotationDeg = (cur.rotationDeg + rot).coerceIn(-180f, 180f),
-                            )
+                AnimatedContent(
+                    targetState = album.activePageIndex,
+                    transitionSpec = {
+                        val fwd = targetState >= initialState
+                        val spec = tween<IntOffset>(210, easing = FastOutSlowInEasing)
+                        val fade = tween<Float>(180)
+                        if (fwd) {
+                            (slideInHorizontally(spec) { it / 8 } + fadeIn(fade)) togetherWith
+                                (slideOutHorizontally(spec) { -it / 10 } + fadeOut(fade))
+                        } else {
+                            (slideInHorizontally(spec) { -it / 8 } + fadeIn(fade)) togetherWith
+                                (slideOutHorizontally(spec) { it / 10 } + fadeOut(fade))
                         }
                     },
-                    onTransformEnd = {
-                        snapCenterV = false
-                        snapCenterH = false
-                    },
-                    onSelectCaption = { cid ->
-                        album.selectedCaptionId = cid
-                        album.selectedPhotoId = null
-                        activeTab = AlbumSubTab.TEXT
-                    },
-                    onDragCaption = { cid, dx, dy, bwPx, bhPx ->
-                        updateCaption(cid) { cur ->
-                            var ncx = (cur.cx + dx / bwPx).coerceIn(0.06f, 0.94f)
-                            var ncy = (cur.cy + dy / bhPx).coerceIn(0.06f, 0.94f)
-                            val sv = abs(ncx - 0.50f) < 0.022f
-                            val sh = abs(ncy - 0.50f) < 0.022f
-                            if (sv) ncx = 0.50f
-                            if (sh) ncy = 0.50f
-                            snapCenterV = sv
-                            snapCenterH = sh
-                            cur.copy(cx = ncx, cy = ncy)
-                        }
-                    },
-                )
+                    label = "album-page-switch",
+                ) { pageIdx ->
+                    val shownPage = album.pages.getOrElse(pageIdx) { pg }
+                    AlbumSheetBoard(
+                        page = shownPage,
+                        boardWdp = boardWdp,
+                        boardHdp = boardHdp,
+                        interactive = true,
+                        selectedPhotoId = album.selectedPhotoId,
+                        selectedCaptionId = if (activeTab == AlbumSubTab.TEXT) selectedCaption?.id else null,
+                        snapV = snapCenterV,
+                        snapH = snapCenterH,
+                        onEmptyTap = { showAddMenu = true },
+                        onBoardTap = { album.selectedPhotoId = null },
+                        onSelectPhoto = { id ->
+                            album.selectedPhotoId = id
+                            activeTab = AlbumSubTab.PHOTO
+                            val topZ = (shownPage.items.maxOfOrNull { it.zIndex } ?: 0)
+                            val cur = shownPage.items.firstOrNull { it.id == id }
+                            if (cur != null && cur.zIndex < topZ) updatePhoto(id) { it.copy(zIndex = topZ + 1) }
+                        },
+                        onTransformPhoto = { id, panX, panY, zoom, rot, bwPx, bhPx ->
+                            isDragging = true
+                            updatePhoto(id) { cur ->
+                                val rad = Math.toRadians(cur.rotationDeg.toDouble())
+                                val rx = (panX * cos(rad) - panY * sin(rad)).toFloat()
+                                val ry = (panX * sin(rad) + panY * cos(rad)).toFloat()
+                                var ncx = (cur.cx + rx / bwPx).coerceIn(0.05f, 0.95f)
+                                var ncy = (cur.cy + ry / bhPx).coerceIn(0.05f, 0.95f)
+                                val sv = abs(ncx - 0.50f) < 0.022f && abs(zoom - 1f) < 0.01f
+                                val sh = abs(ncy - 0.50f) < 0.022f && abs(zoom - 1f) < 0.01f
+                                if (sv) ncx = 0.50f
+                                if (sh) ncy = 0.50f
+                                snapCenterV = sv
+                                snapCenterH = sh
+                                cur.copy(
+                                    cx = ncx,
+                                    cy = ncy,
+                                    widthFrac = (cur.widthFrac * zoom).coerceIn(0.14f, 0.92f),
+                                    rotationDeg = (cur.rotationDeg + rot).coerceIn(-180f, 180f),
+                                )
+                            }
+                        },
+                        onTransformEnd = {
+                            snapCenterV = false
+                            snapCenterH = false
+                            isDragging = false
+                            draftEpoch++
+                        },
+                        onSelectCaption = { cid ->
+                            album.selectedCaptionId = cid
+                            album.selectedPhotoId = null
+                            activeTab = AlbumSubTab.TEXT
+                        },
+                        onDragCaption = { cid, dx, dy, bwPx, bhPx ->
+                            isDragging = true
+                            updateCaption(cid) { cur ->
+                                var ncx = (cur.cx + dx / bwPx).coerceIn(0.06f, 0.94f)
+                                var ncy = (cur.cy + dy / bhPx).coerceIn(0.06f, 0.94f)
+                                val sv = abs(ncx - 0.50f) < 0.022f
+                                val sh = abs(ncy - 0.50f) < 0.022f
+                                if (sv) ncx = 0.50f
+                                if (sh) ncy = 0.50f
+                                snapCenterV = sv
+                                snapCenterH = sh
+                                cur.copy(cx = ncx, cy = ncy)
+                            }
+                        },
+                    )
+                }
             }
 
-            // 4 compact sub-tabs: Layout | Photo | Frame | Text
+            // 4 compact sub-tabs with sliding liquid pill: Layout | Photo | Frame | Text
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
                 AlbumCapsule(
                     items = AlbumSubTab.entries,
@@ -611,13 +636,30 @@ fun PrintBookAlbumStudioScreen(
                 )
             }
 
-            // Scrollable sub-tab panel
-            LazyColumn(
+            // Scrollable sub-tab panel with directional slide+fade transition
+            AnimatedContent(
+                targetState = activeTab,
+                transitionSpec = {
+                    val fwd = targetState.ordinal >= initialState.ordinal
+                    val spec = tween<IntOffset>(200, easing = FastOutSlowInEasing)
+                    val fade = tween<Float>(170)
+                    if (fwd) {
+                        (slideInHorizontally(spec) { it / 9 } + fadeIn(fade)) togetherWith
+                            (slideOutHorizontally(spec) { -it / 12 } + fadeOut(fade))
+                    } else {
+                        (slideInHorizontally(spec) { -it / 9 } + fadeIn(fade)) togetherWith
+                            (slideOutHorizontally(spec) { it / 12 } + fadeOut(fade))
+                    }
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 110.dp),
+                label = "album-subtab",
+            ) { shownTab ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                when (activeTab) {
+                when (shownTab) {
                     AlbumSubTab.LAYOUT -> {
                         item {
                             GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -668,33 +710,12 @@ fun PrintBookAlbumStudioScreen(
                                         onSelect = { album.paper = it },
                                         modifier = Modifier.weight(1f),
                                     )
-                                    val port = album.orientation == PaperOrientation.PORTRAIT
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(p.surfaceElevated.copy(alpha = 0.65f))
-                                            .border(1.dp, p.glassBorder, CircleShape)
-                                            .clickable {
-                                                album.orientation = if (port) PaperOrientation.LANDSCAPE else PaperOrientation.PORTRAIT
-                                            }
-                                            .padding(3.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(if (port) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                                                .border(if (port) 1.dp else 0.dp, if (port) p.accent1.copy(alpha = 0.78f) else Color.Transparent, CircleShape)
-                                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                                        ) { Text("▯", color = if (port) p.textPrimary else p.textMuted, fontSize = 12.sp) }
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(if (!port) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                                                .border(if (!port) 1.dp else 0.dp, if (!port) p.accent1.copy(alpha = 0.78f) else Color.Transparent, CircleShape)
-                                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                                        ) { Text("▭", color = if (!port) p.textPrimary else p.textMuted, fontSize = 12.sp) }
-                                    }
+                                    GlassOrientationToggle(
+                                        isPortrait = album.orientation == PaperOrientation.PORTRAIT,
+                                        onSelectPortrait = { isPort ->
+                                            album.orientation = if (isPort) PaperOrientation.PORTRAIT else PaperOrientation.LANDSCAPE
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -703,27 +724,21 @@ fun PrintBookAlbumStudioScreen(
                         item {
                             val canExport = album.pages.any { it.items.isNotEmpty() || it.captions.isNotEmpty() }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
+                                GlassSecondaryButton(
+                                    text = "Save",
                                     onClick = { showSavePopup = true },
                                     enabled = !isExporting && canExport,
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    Text("Save", color = p.textPrimary, fontWeight = FontWeight.SemiBold)
-                                }
-                                Button(
+                                    height = 50.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GlassPrimaryButton(
+                                    text = "Print",
                                     onClick = { exportAlbum(SheetExportFormat.PDF, thenPrint = true) },
                                     enabled = !isExporting && canExport,
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                                ) {
-                                    if (isExporting) {
-                                        CircularProgressIndicator(strokeWidth = 2.dp, color = if (p.isLight) Color.White else Color(0xFF081018), modifier = Modifier.size(18.dp))
-                                    } else {
-                                        Text("Print", color = if (p.isLight) Color.White else Color(0xFF081018), fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
+                                    loading = isExporting,
+                                    height = 50.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
@@ -798,30 +813,26 @@ fun PrintBookAlbumStudioScreen(
                                             }
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Column(Modifier.weight(1f)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("Size", color = p.textMuted, fontSize = 11.sp)
-                                                    Text("${(selectedPhoto.widthFrac * 100).roundToInt()}%", color = p.textPrimary, fontSize = 11.sp)
-                                                }
-                                                Slider(
-                                                    value = selectedPhoto.widthFrac,
-                                                    onValueChange = { v -> updatePhoto(selectedPhoto.id) { it.copy(widthFrac = v) } },
-                                                    valueRange = 0.14f..0.90f,
-                                                    colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
-                                                )
-                                            }
-                                            Column(Modifier.weight(1f)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("Angle", color = p.textMuted, fontSize = 11.sp)
-                                                    Text("${selectedPhoto.rotationDeg.roundToInt()}°", color = p.textPrimary, fontSize = 11.sp)
-                                                }
-                                                Slider(
-                                                    value = selectedPhoto.rotationDeg.coerceIn(-45f, 45f),
-                                                    onValueChange = { v -> updatePhoto(selectedPhoto.id) { it.copy(rotationDeg = snapAngle(v)) } },
-                                                    valueRange = -45f..45f,
-                                                    colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
-                                                )
-                                            }
+                                            UndoableAlbumSlider(
+                                                label = "Size",
+                                                valueText = "${(selectedPhoto.widthFrac * 100).roundToInt()}%",
+                                                value = selectedPhoto.widthFrac,
+                                                range = 0.14f..0.90f,
+                                                onStart = { album.pushUndo(); isDragging = true },
+                                                onChange = { v -> updatePhoto(selectedPhoto.id) { it.copy(widthFrac = v) } },
+                                                onFinish = { isDragging = false; draftEpoch++ },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            UndoableAlbumSlider(
+                                                label = "Angle",
+                                                valueText = "${selectedPhoto.rotationDeg.roundToInt()}°",
+                                                value = selectedPhoto.rotationDeg.coerceIn(-45f, 45f),
+                                                range = -45f..45f,
+                                                onStart = { album.pushUndo(); isDragging = true },
+                                                onChange = { v -> updatePhoto(selectedPhoto.id) { it.copy(rotationDeg = snapAngle(v)) } },
+                                                onFinish = { isDragging = false; draftEpoch++ },
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                         OutlinedTextField(
                                             value = selectedPhoto.note,
@@ -923,7 +934,7 @@ fun PrintBookAlbumStudioScreen(
                                                     .size(30.dp)
                                                     .clip(CircleShape)
                                                     .background(Color(preset.colorInt))
-                                                    .border(if (sel) 2.dp else 1.dp, if (sel) Color(0xFF38BDF8) else p.glassBorder, CircleShape)
+                                                    .border(if (sel) 2.dp else 1.dp, if (sel) p.accent1 else p.glassBorder, CircleShape)
                                                     .clickable {
                                                         album.pushUndo()
                                                         pg.bgPreset = preset
@@ -941,7 +952,7 @@ fun PrintBookAlbumStudioScreen(
                                                 .background(p.surfaceElevated.copy(alpha = 0.65f))
                                                 .border(
                                                     width = if (hasCustom) 2.dp else 1.dp,
-                                                    color = if (hasCustom) Color(0xFF38BDF8) else p.textMuted.copy(alpha = 0.65f),
+                                                    color = if (hasCustom) p.accent1 else p.textMuted.copy(alpha = 0.65f),
                                                     shape = CircleShape,
                                                 )
                                                 .clickable { customBgPicker.launch(arrayOf("image/*")) },
@@ -995,15 +1006,15 @@ fun PrintBookAlbumStudioScreen(
                                                     Text("Remove", color = p.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                                 }
                                             }
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("Overlay Dim", color = p.textMuted, fontSize = 11.sp)
-                                                Text("${(pg.customBgDim * 100).roundToInt()}%", color = p.textPrimary, fontSize = 11.sp)
-                                            }
-                                            Slider(
+                                            UndoableAlbumSlider(
+                                                label = "Overlay Dim",
+                                                valueText = "${(pg.customBgDim * 100).roundToInt()}%",
                                                 value = pg.customBgDim,
-                                                onValueChange = { pg.customBgDim = it },
-                                                valueRange = 0f..0.65f,
-                                                colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
+                                                range = 0f..0.65f,
+                                                onStart = { album.pushUndo(); isDragging = true },
+                                                onChange = { pg.customBgDim = it },
+                                                onFinish = { isDragging = false; draftEpoch++ },
+                                                modifier = Modifier.fillMaxWidth(),
                                             )
                                         }
                                     }
@@ -1164,7 +1175,7 @@ fun PrintBookAlbumStudioScreen(
                                                             .size(25.dp)
                                                             .clip(CircleShape)
                                                             .background(Color(col))
-                                                            .border(if (sel) 2.dp else 1.dp, if (sel) Color(0xFF38BDF8) else p.glassBorder, CircleShape)
+                                                            .border(if (sel) 2.dp else 1.dp, if (sel) p.accent1 else p.glassBorder, CircleShape)
                                                             .clickable {
                                                                 updateCaption(selectedCaption.id) {
                                                                     it.copy(colorInt = col, gradient = AlbumTextGradient.NONE)
@@ -1227,7 +1238,7 @@ fun PrintBookAlbumStudioScreen(
                                                                 )
                                                                 .border(
                                                                     if (sel) 2.dp else 1.dp,
-                                                                    if (sel) Color(0xFF38BDF8) else p.glassBorder,
+                                                                    if (sel) p.accent1 else p.glassBorder,
                                                                     CircleShape,
                                                                 ),
                                                             contentAlignment = Alignment.Center,
@@ -1252,44 +1263,38 @@ fun PrintBookAlbumStudioScreen(
                                             }
                                         }
 
-                                        // Size / Angle / Alpha sliders
+                                        // Size / Angle / Alpha undoable sliders
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Column(Modifier.weight(1f)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("Size", color = p.textMuted, fontSize = 10.sp)
-                                                    Text("${selectedCaption.sizeSp.roundToInt()}", color = p.textPrimary, fontSize = 10.sp)
-                                                }
-                                                Slider(
-                                                    value = selectedCaption.sizeSp,
-                                                    onValueChange = { v -> updateCaption(selectedCaption.id) { it.copy(sizeSp = v) } },
-                                                    valueRange = 9f..34f,
-                                                    colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
-                                                )
-                                            }
-                                            Column(Modifier.weight(1f)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("Angle", color = p.textMuted, fontSize = 10.sp)
-                                                    Text("${selectedCaption.angleDeg.roundToInt()}°", color = p.textPrimary, fontSize = 10.sp)
-                                                }
-                                                Slider(
-                                                    value = selectedCaption.angleDeg,
-                                                    onValueChange = { v -> updateCaption(selectedCaption.id) { it.copy(angleDeg = snapAngle(v)) } },
-                                                    valueRange = -45f..45f,
-                                                    colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
-                                                )
-                                            }
-                                            Column(Modifier.weight(1f)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("Alpha", color = p.textMuted, fontSize = 10.sp)
-                                                    Text("${(selectedCaption.opacity * 100).roundToInt()}%", color = p.textPrimary, fontSize = 10.sp)
-                                                }
-                                                Slider(
-                                                    value = selectedCaption.opacity,
-                                                    onValueChange = { v -> updateCaption(selectedCaption.id) { it.copy(opacity = v) } },
-                                                    valueRange = 0.25f..1f,
-                                                    colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
-                                                )
-                                            }
+                                            UndoableAlbumSlider(
+                                                label = "Size",
+                                                valueText = "${selectedCaption.sizeSp.roundToInt()}",
+                                                value = selectedCaption.sizeSp,
+                                                range = 9f..34f,
+                                                onStart = { album.pushUndo(); isDragging = true },
+                                                onChange = { v -> updateCaption(selectedCaption.id) { it.copy(sizeSp = v) } },
+                                                onFinish = { isDragging = false; draftEpoch++ },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            UndoableAlbumSlider(
+                                                label = "Angle",
+                                                valueText = "${selectedCaption.angleDeg.roundToInt()}°",
+                                                value = selectedCaption.angleDeg,
+                                                range = -45f..45f,
+                                                onStart = { album.pushUndo(); isDragging = true },
+                                                onChange = { v -> updateCaption(selectedCaption.id) { it.copy(angleDeg = snapAngle(v)) } },
+                                                onFinish = { isDragging = false; draftEpoch++ },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            UndoableAlbumSlider(
+                                                label = "Alpha",
+                                                valueText = "${(selectedCaption.opacity * 100).roundToInt()}%",
+                                                value = selectedCaption.opacity,
+                                                range = 0.25f..1f,
+                                                onStart = { album.pushUndo(); isDragging = true },
+                                                onChange = { v -> updateCaption(selectedCaption.id) { it.copy(opacity = v) } },
+                                                onFinish = { isDragging = false; draftEpoch++ },
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
 
                                         // Text Pill backdrop toggle
@@ -1314,45 +1319,20 @@ fun PrintBookAlbumStudioScreen(
                     }
                 }
             }
+            }
         }
 
-        AnimatedVisibility(
+        GlassLoadingOverlay(
             visible = isLoadingPhotos,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            text = "Loading…",
             modifier = Modifier.align(Alignment.Center),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xD818181B))
-                    .border(1.dp, p.glassBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, color = p.accent1, modifier = Modifier.size(18.dp))
-                    Text("Loading…", color = Color.White, fontSize = 12.sp)
-                }
-            }
-        }
+        )
 
-        AnimatedVisibility(
-            visible = statusMessage != null || errorMessage != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 50.dp, start = 20.dp, end = 20.dp),
-        ) {
-            val isErr = errorMessage != null
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xE618181B))
-                    .border(1.dp, if (isErr) p.error.copy(alpha = 0.6f) else p.success.copy(alpha = 0.55f), CircleShape)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Text(errorMessage ?: statusMessage.orEmpty(), color = if (isErr) p.error else p.success, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        }
+        GlassToastBanner(
+            message = errorMessage ?: statusMessage,
+            isError = errorMessage != null,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 52.dp, start = 20.dp, end = 20.dp),
+        )
     }
 
     // Add Photo dialog (Gallery multi-select / Camera)
@@ -1360,32 +1340,29 @@ fun PrintBookAlbumStudioScreen(
         Dialog(onDismissRequest = { showAddMenu = false }) {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.background(p.surfaceElevated.copy(alpha = 0.96f)).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.background(p.surfaceElevated.copy(alpha = 0.97f)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text("Add Photos", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        GlassPrimaryButton(
+                            text = "Gallery",
                             onClick = {
                                 showAddMenu = false
                                 multiPicker.launch(arrayOf("image/*"))
                             },
-                            modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                        ) {
-                            Text("Gallery", color = if (p.isLight) Color.White else Color(0xFF081018), fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedButton(
+                            height = 46.dp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        GlassSecondaryButton(
+                            text = "Camera",
                             onClick = {
                                 showAddMenu = false
                                 launchCamera()
                             },
-                            modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Text("Camera", color = p.textPrimary, fontWeight = FontWeight.SemiBold)
-                        }
+                            height = 46.dp,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -1469,55 +1446,22 @@ fun PrintBookAlbumStudioScreen(
         }
     }
 
-    // Save Popup
+    // Shared Save Popup
     if (showSavePopup) {
-        Dialog(onDismissRequest = { showSavePopup = false }) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.background(p.surfaceElevated.copy(alpha = 0.96f)).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Save Album As", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { showSavePopup = false }, contentPadding = PaddingValues(0.dp)) {
-                            Text("✕", color = p.textMuted, fontSize = 15.sp)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Print Quality", color = p.textMuted, fontSize = 12.sp)
-                        AlbumCapsule(
-                            items = listOf(300, 600),
-                            selected = album.exportDpi,
-                            labelOf = { "$it DPI" },
-                            onSelect = { album.exportDpi = it },
-                            modifier = Modifier.width(156.dp),
-                        )
-                    }
-                    SheetExportFormat.entries.forEach { fmt ->
-                        val folder = if (fmt == SheetExportFormat.PDF) "Documents/PrintBook" else "Pictures/PrintBook"
-                        val extra = if (fmt == SheetExportFormat.PDF && album.pages.size > 1) "${album.pages.size} pages • " else if (album.pages.size > 1) "Page ${album.activePageIndex + 1} • " else ""
-                        GlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { exportAlbum(fmt, thenPrint = false, thenShare = false) }
-                                    .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(fmt.title, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("$extra${fmt.subtitle} • $folder", color = p.textMuted, fontSize = 10.sp)
-                                }
-                                TextButton(onClick = { exportAlbum(fmt, thenPrint = false, thenShare = true) }) {
-                                    Text("Share", color = p.accent1, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
+        GlassSaveExportDialog(
+            title = "Save Album As",
+            dpi = album.exportDpi,
+            onDpiChange = { album.exportDpi = it },
+            onSelectFormat = { fmt, share -> exportAlbum(fmt, thenPrint = false, thenShare = share) },
+            onDismiss = { showSavePopup = false },
+            extraSubtitleFor = { fmt ->
+                when {
+                    fmt == SheetExportFormat.PDF && album.pages.size > 1 -> "${album.pages.size} pages • "
+                    album.pages.size > 1 -> "Page ${album.activePageIndex + 1} • "
+                    else -> ""
                 }
-            }
-        }
+            },
+        )
     }
 }
 
@@ -1712,7 +1656,7 @@ private fun AlbumSheetBoard(
                     )
                     .clip(CircleShape)
                     .background(pillBg)
-                    .border(if (sel) 1.5.dp else 0.dp, if (sel) Color(0xFF38BDF8) else Color.Transparent, CircleShape)
+                    .border(if (sel) 1.5.dp else 0.dp, if (sel) LocalPrintBookPalette.current.accent1 else Color.Transparent, CircleShape)
                     .padding(horizontal = if (cap.bgMode == AlbumCaptionBgMode.NONE) 5.dp else 10.dp, vertical = 2.dp),
             ) {
                 Text(text = cap.text, style = textStyle, maxLines = 1, softWrap = false)
@@ -1735,6 +1679,7 @@ private fun AlbumDraggablePhoto(
     onTransformEnd: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val accent = LocalPrintBookPalette.current.accent1
     val drawWpx = (item.widthFrac * boardWpx).coerceAtLeast(32f)
     val safeAspect = item.aspect.coerceIn(0.35f, 3.0f)
     val photoHpx = drawWpx / safeAspect
@@ -1808,7 +1753,7 @@ private fun AlbumDraggablePhoto(
                         .fillMaxSize()
                         .shadow(elev, shape)
                         .clip(shape)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, shape),
+                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, shape),
                 )
             }
             AlbumFrameStyle.WHITE -> {
@@ -1818,7 +1763,7 @@ private fun AlbumDraggablePhoto(
                         .fillMaxSize()
                         .shadow(elev, shape)
                         .background(Color.White, shape)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, shape)
+                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, shape)
                         .padding(pad),
                 ) {
                     Image(bitmap = bmp, contentDescription = "Album photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -1832,7 +1777,7 @@ private fun AlbumDraggablePhoto(
                         .fillMaxSize()
                         .shadow(elev, shape)
                         .background(Color.White, shape)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, shape)
+                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, shape)
                         .padding(start = pad, end = pad, top = pad),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -1865,7 +1810,7 @@ private fun AlbumDraggablePhoto(
                         .fillMaxSize()
                         .shadow(elev, shape)
                         .clip(shape)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, shape),
+                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, shape),
                 )
             }
             AlbumFrameStyle.CIRCLE -> {
@@ -1875,7 +1820,7 @@ private fun AlbumDraggablePhoto(
                         .fillMaxSize()
                         .shadow(elev, CircleShape)
                         .background(Color.White, CircleShape)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, CircleShape)
+                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, CircleShape)
                         .padding(ringDp)
                         .clip(CircleShape),
                 ) {
@@ -1890,7 +1835,7 @@ private fun AlbumDraggablePhoto(
                         .fillMaxSize()
                         .shadow(elev, shape)
                         .background(Color(0xFF111827), shape)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, shape),
+                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, shape),
                 ) {
                     // Punched white sprocket holes
                     Canvas(Modifier.fillMaxSize()) {
@@ -1923,7 +1868,7 @@ private fun AlbumDraggablePhoto(
                             .fillMaxSize()
                             .shadow(elev, shape)
                             .background(Color.White, shape)
-                            .border(if (isSelected) 2.dp else 0.dp, if (isSelected) Color(0xFF38BDF8) else Color.Transparent, shape)
+                            .border(if (isSelected) 2.dp else 0.dp, if (isSelected) accent else Color.Transparent, shape)
                             .padding(pad),
                     ) {
                         Image(bitmap = bmp, contentDescription = "Album photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -1961,20 +1906,45 @@ private fun snapAngle(angle: Float): Float {
 }
 
 @Composable
-private fun RoundIconPill(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun UndoableAlbumSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onStart: () -> Unit,
+    onChange: (Float) -> Unit,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val p = LocalPrintBookPalette.current
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .alpha(if (enabled) 1f else 0.35f)
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.65f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    var captured by remember { mutableStateOf(false) }
+    Column(modifier = modifier) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = p.textMuted, fontSize = 10.sp)
+            Text(valueText, color = p.textPrimary, fontSize = 10.sp)
+        }
+        Slider(
+            value = value,
+            onValueChange = {
+                if (!captured) {
+                    captured = true
+                    onStart()
+                }
+                onChange(it)
+            },
+            onValueChangeFinished = {
+                captured = false
+                onFinish()
+            },
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = p.accent1, activeTrackColor = p.accent1),
+        )
     }
+}
+
+@Composable
+private fun RoundIconPill(label: String, enabled: Boolean, onClick: () -> Unit) {
+    GlassCircleIconButton(label = label, enabled = enabled, size = 30.dp, fontSizeSp = 13, onClick = onClick)
 }
 
 @Composable
@@ -2001,35 +1971,11 @@ private fun <T> AlbumCapsule(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    val p = LocalPrintBookPalette.current
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.65f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        items.forEach { item ->
-            val sel = item == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(if (sel) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(if (sel) 1.dp else 0.dp, if (sel) p.accent1.copy(alpha = 0.78f) else Color.Transparent, CircleShape)
-                    .clickable { onSelect(item) }
-                    .padding(vertical = 6.dp, horizontal = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = labelOf(item),
-                    color = if (sel) p.textPrimary else p.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    GlassSegmentedCapsule(
+        items = items,
+        selected = selected,
+        labelOf = labelOf,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
 }

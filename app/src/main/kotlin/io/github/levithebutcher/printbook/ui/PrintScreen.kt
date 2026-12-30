@@ -122,36 +122,12 @@ fun PrintScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            // Custom glass top bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            // Unified GlassTopBar
+            GlassTopBar(
+                title = state.documentName,
+                subtitle = state.autoDetectedLabel ?: if (state.pageCount == 1) "1 page" else "${state.pageCount} pages",
+                onBack = onBack,
             ) {
-                GlassCard(modifier = Modifier.size(38.dp).clip(CircleShape), onClick = onBack) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = p.textPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = state.documentName,
-                        color = p.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val sub = state.autoDetectedLabel ?: if (state.pageCount == 1) "1 page" else "${state.pageCount} pages"
-                    Text(text = sub, color = p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
                 if (state.printer?.isUsb == true) {
                     Text(
                         text = "USB",
@@ -166,7 +142,6 @@ fun PrintScreen(
                     )
                 }
             }
-            HorizontalDivider(color = p.glassBorder)
 
             // Main scrollable body
             LazyColumn(
@@ -376,24 +351,13 @@ fun PrintScreen(
                         Text("to ${it.name}", color = p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Button(
+                GlassPrimaryButton(
+                    text = stringResource(R.string.print_button),
                     onClick = onPrint,
                     enabled = plan != null && !state.pageRangeInvalid && !jobRunning,
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
-                ) {
-                    if (jobRunning) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, color = if (p.isLight) Color.White else Color(0xFF081018), modifier = Modifier.size(16.dp))
-                    } else {
-                        Text(
-                            stringResource(R.string.print_button),
-                            color = if (p.isLight) Color.White else Color(0xFF081018),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
+                    loading = jobRunning,
+                    height = 46.dp,
+                )
             }
         }
     }
@@ -662,35 +626,14 @@ private fun PrintAccordionCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val p = LocalPrintBookPalette.current
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(title, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text(
-                    text = "$badge ${if (expanded) "▴" else "▾"}",
-                    color = badgeColor ?: p.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HorizontalDivider(color = p.glassBorder)
-                    content()
-                }
-            }
-        }
+    GlassAccordionCard(
+        title = title,
+        badge = badge,
+        badgeColor = badgeColor,
+        expanded = expanded,
+        onToggle = onToggle,
+    ) {
+        content()
     }
 }
 
@@ -703,45 +646,14 @@ private fun <T> PrintCapsule(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    val p = LocalPrintBookPalette.current
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.72f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        items.forEach { item ->
-            val isSel = item == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(if (isSel) p.accent1.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(
-                        width = if (isSel) 1.dp else 0.dp,
-                        color = if (isSel) p.accent1.copy(alpha = 0.78f) else Color.Transparent,
-                        shape = CircleShape,
-                    )
-                    .clickable(enabled = enabled) { onSelect(item) }
-                    .padding(vertical = 6.dp, horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = labelOf(item),
-                    color = when {
-                        isSel -> p.textPrimary
-                        enabled -> p.textMuted
-                        else -> p.textMuted.copy(alpha = 0.45f)
-                    },
-                    fontSize = 11.sp,
-                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    GlassSegmentedCapsule(
+        items = items,
+        selected = selected,
+        labelOf = labelOf,
+        onSelect = onSelect,
+        modifier = modifier,
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -840,18 +752,7 @@ private fun GlassSwitchRow(label: String, checked: Boolean, onChange: (Boolean) 
 
 @Composable
 private fun GlassCircleMini(label: String, enabled: Boolean, onClick: () -> Unit) {
-    val p = LocalPrintBookPalette.current
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(p.surfaceElevated.copy(alpha = 0.72f))
-            .border(1.dp, p.glassBorder, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = if (enabled) p.textPrimary else p.textMuted.copy(alpha = 0.35f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    }
+    GlassCircleIconButton(label = label, enabled = enabled, size = 30.dp, fontSizeSp = 15, onClick = onClick)
 }
 
 @Composable

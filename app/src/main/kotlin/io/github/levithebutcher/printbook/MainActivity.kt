@@ -40,10 +40,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +67,7 @@ import io.github.levithebutcher.printbook.ui.AppViewModel
 import io.github.levithebutcher.printbook.ui.GlassBackdrop
 import io.github.levithebutcher.printbook.ui.GlassBottomNavBar
 import io.github.levithebutcher.printbook.ui.GlassCard
+import io.github.levithebutcher.printbook.ui.GlassConfirmDialog
 import io.github.levithebutcher.printbook.ui.JobCard
 import io.github.levithebutcher.printbook.ui.OpenResult
 import io.github.levithebutcher.printbook.ui.PrintBookAboutScreen
@@ -367,7 +366,7 @@ private fun PrintBookApp(
                     }
                 }
 
-                // Floating liquid glass pill bottom navigation bar with thumb drag
+                // Floating compact liquid glass pill bottom navigation bar with thumb drag
                 GlassBottomNavBar(
                     selectedTab = activeTab,
                     glassEnabled = prefs.glassmorphicNav,
@@ -431,7 +430,7 @@ private fun PrintBookApp(
         Modifier
             .fillMaxSize()
             .navigationBarsPadding()
-            .padding(bottom = if (currentSession != null) 76.dp else 88.dp),
+            .padding(bottom = if (currentSession != null) 76.dp else 72.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(visible = job != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
@@ -450,22 +449,22 @@ private fun PrintBookApp(
     }
 
     openError?.let { reason ->
-        AlertDialog(
-            onDismissRequest = vm::clearOpenError,
-            text = {
-                Text(
-                    stringResource(
-                        when (reason) {
-                            DocumentOpenException.Reason.UNREADABLE -> R.string.open_error_unreadable
-                            DocumentOpenException.Reason.PASSWORD_PROTECTED -> R.string.open_error_password
-                            DocumentOpenException.Reason.UNSUPPORTED_TYPE -> R.string.open_error_unsupported
-                            DocumentOpenException.Reason.CORRUPT -> R.string.open_error_corrupt
-                            DocumentOpenException.Reason.TOO_LARGE -> R.string.open_error_large
-                        },
-                    ),
-                )
+        val msg = stringResource(
+            when (reason) {
+                DocumentOpenException.Reason.UNREADABLE -> R.string.open_error_unreadable
+                DocumentOpenException.Reason.PASSWORD_PROTECTED -> R.string.open_error_password
+                DocumentOpenException.Reason.UNSUPPORTED_TYPE -> R.string.open_error_unsupported
+                DocumentOpenException.Reason.CORRUPT -> R.string.open_error_corrupt
+                DocumentOpenException.Reason.TOO_LARGE -> R.string.open_error_large
             },
-            confirmButton = { TextButton(onClick = vm::clearOpenError) { Text(stringResource(R.string.close)) } },
+        )
+        GlassConfirmDialog(
+            title = "Cannot Open File",
+            message = msg,
+            confirmLabel = stringResource(R.string.close),
+            onConfirm = vm::clearOpenError,
+            onDismiss = vm::clearOpenError,
+            destructive = false,
         )
     }
 }
