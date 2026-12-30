@@ -31,6 +31,16 @@ public class EscprBackend(private val bandRows: Int = DEFAULT_BAND_ROWS) : Backe
             EscprJobHeader.COLOR_MODE_COLOR
         }
 
+        val mediaTypeId = EscprProfile.mediaTypeId(plan.printer.paperType)
+        val qualityId = EscprProfile.qualityId(plan.printer.quality)
+        // Use unidirectional sweeping for High quality or any photo/matte/glossy paper to eliminate
+        // bidirectional dot misalignment / grainy photo output on EcoTank L3xxx printers.
+        val printDir = if (qualityId == EscprJobHeader.QUALITY_HIGH || mediaTypeId != EscprJobHeader.MEDIA_TYPE_PLAIN) {
+            EscprJobHeader.PRINT_DIR_UNIDIRECTIONAL
+        } else {
+            EscprJobHeader.PRINT_DIR_BIDIRECTIONAL
+        }
+
         val header = EscprJobHeader(
             paperWidthPx = width,
             paperHeightPx = height,
@@ -39,9 +49,10 @@ public class EscprBackend(private val bandRows: Int = DEFAULT_BAND_ROWS) : Backe
             printableWidthPx = width,
             printableHeightPx = height,
             dpi = raster.dpi,
-            mediaTypeId = EscprProfile.mediaTypeId(plan.printer.paperType),
-            quality = EscprProfile.qualityId(plan.printer.quality),
+            mediaTypeId = mediaTypeId,
+            quality = qualityId,
             colorMode = colorMode,
+            printDirection = printDir,
             duplex = false,
         )
 

@@ -473,15 +473,20 @@ private fun QuickPrintCard(
             }
 
             // Quality capsule + live DPI hint
-            val liveDpi = plan?.raster?.dpi ?: when (s.quality) {
-                Quality.DRAFT -> 300
-                Quality.HIGH -> 720
-                Quality.NORMAL -> 360
+            val liveDpi = plan?.raster?.dpi ?: 360
+            val qualityTag = if (plan?.format == io.github.levithebutcher.printbook.core.model.DocumentFormat.ESCPR) {
+                when (s.quality) {
+                    Quality.DRAFT -> "$liveDpi dpi • Standard"
+                    Quality.NORMAL -> "$liveDpi dpi • High"
+                    Quality.HIGH -> "$liveDpi dpi • Photo RPM"
+                }
+            } else {
+                "$liveDpi dpi"
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Quality", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text("$liveDpi dpi", color = p.textMuted, fontSize = 11.sp)
+                    Text(qualityTag, color = p.textMuted, fontSize = 11.sp)
                 }
                 PrintCapsule(
                     items = listOf(Quality.DRAFT, Quality.NORMAL, Quality.HIGH),
@@ -973,9 +978,12 @@ private fun GlassMarginsControl(margins: MarginSetting, customMm: String, sessio
 
 private fun friendlyMediaType(type: MediaType): String = when (type.id.lowercase()) {
     "stationery" -> "Plain Paper"
-    "photographic-matte", "matte" -> "Matte Paper"
-    "photographic-glossy", "glossy" -> "Epson Glossy"
-    "photographic", "photo" -> "Photo Paper"
+    "photographic-matte", "matte" -> "Epson Matte"
+    "photographic-glossy", "glossy" -> "Premium Glossy"
+    "epson-photo-glossy", "lcpp" -> "Photo Paper Glossy"
+    "epson-semigloss", "semigloss" -> "Premium Semigloss"
+    "epson-ultra-glossy", "platina" -> "Ultra Glossy"
+    "photographic", "photo" -> "Glossy Photo"
     else -> type.id.replace('-', ' ').replaceFirstChar { it.uppercase() }
 }
 

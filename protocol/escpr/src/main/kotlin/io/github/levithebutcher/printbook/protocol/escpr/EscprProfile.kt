@@ -29,12 +29,18 @@ public object EscprProfile {
     public val MEDIA_TYPE_PLAIN: MediaType = MediaType("stationery")
     public val MEDIA_TYPE_MATTE: MediaType = MediaType("photographic-matte")
     public val MEDIA_TYPE_GLOSSY: MediaType = MediaType("photographic-glossy")
+    public val MEDIA_TYPE_PHOTO_GLOSSY: MediaType = MediaType("epson-photo-glossy")
+    public val MEDIA_TYPE_SEMIGLOSS: MediaType = MediaType("epson-semigloss")
+    public val MEDIA_TYPE_ULTRA_GLOSSY: MediaType = MediaType("epson-ultra-glossy")
     public val MEDIA_TYPE_PHOTO: MediaType = MediaType("photographic")
 
     public fun mediaTypeId(type: MediaType?): Int = when (type?.id?.lowercase()) {
         "photographic-matte", "matte" -> EscprJobHeader.MEDIA_TYPE_MATTE
         "photographic-glossy", "glossy" -> EscprJobHeader.MEDIA_TYPE_PREMIUM_GLOSSY
-        "photographic", "photo" -> EscprJobHeader.MEDIA_TYPE_PHOTO
+        "epson-photo-glossy", "lcpp" -> EscprJobHeader.MEDIA_TYPE_LCPP
+        "epson-semigloss", "semigloss" -> EscprJobHeader.MEDIA_TYPE_SEMIGLOSS
+        "epson-ultra-glossy", "platina" -> EscprJobHeader.MEDIA_TYPE_ULTRA_GLOSSY
+        "photographic", "photo" -> EscprJobHeader.MEDIA_TYPE_GLOSSY_PHOTO
         "envelope" -> EscprJobHeader.MEDIA_TYPE_ENVELOPE
         else -> EscprJobHeader.MEDIA_TYPE_PLAIN
     }
@@ -52,10 +58,19 @@ public object EscprProfile {
             sides = setOf(Sides.ONE_SIDED),
             colorModes = setOf(ColorMode.AUTO, ColorMode.COLOR, ColorMode.MONOCHROME),
             qualities = setOf(Quality.DRAFT, Quality.NORMAL, Quality.HIGH),
-            resolutionsDpi = listOf(300, 360, 600, 720),
+            // Official Epson EcoTank L3110/L3250/L3310 ESC/P-R PPDs use 360x360 input raster for ALL
+            // quality tiers (including Photo RPM / High), switching screening via `setq` quality byte.
+            resolutionsDpi = listOf(360),
             mediaSizes = listOf(MediaSize.A4, MediaSize.LETTER, MediaSize.LEGAL, MediaSize.A5, MEDIA_A6, MEDIA_4X6, MEDIA_5X7),
             defaultMedia = MediaSize.A4,
-            mediaTypes = listOf(MEDIA_TYPE_PLAIN, MEDIA_TYPE_MATTE, MEDIA_TYPE_GLOSSY, MEDIA_TYPE_PHOTO),
+            mediaTypes = listOf(
+                MEDIA_TYPE_PLAIN,
+                MEDIA_TYPE_MATTE,
+                MEDIA_TYPE_GLOSSY,
+                MEDIA_TYPE_PHOTO_GLOSSY,
+                MEDIA_TYPE_SEMIGLOSS,
+                MEDIA_TYPE_ULTRA_GLOSSY,
+            ),
             maxCopies = 99,
             supportsPageRanges = false,
             numberUp = setOf(1),
@@ -64,7 +79,7 @@ public object EscprProfile {
             unprintableMargins = Margins.uniform(300),
             raster = RasterProfile(
                 colorTypes = listOf("srgb_8"),
-                resolutionsDpi = listOf(300, 360, 600, 720),
+                resolutionsDpi = listOf(360),
                 sheetBack = "normal",
             ),
             provenance = mapOf(

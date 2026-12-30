@@ -37,8 +37,11 @@ public data class EscprJobHeader(
         public const val MEDIA_TYPE_MATTE: Int = 5
         public const val MEDIA_TYPE_PHOTO: Int = 6
         public const val MEDIA_TYPE_PREMIUM_GLOSSY: Int = 11
+        public const val MEDIA_TYPE_SEMIGLOSS: Int = 12
         public const val MEDIA_TYPE_ENVELOPE: Int = 37
+        public const val MEDIA_TYPE_ULTRA_GLOSSY: Int = 38
         public const val MEDIA_TYPE_GLOSSY_PHOTO: Int = 43
+        public const val MEDIA_TYPE_LCPP: Int = 52
 
         // Quality byte in `setq` command (MakeQualityCmd)
         public const val QUALITY_DRAFT: Int = 0
@@ -255,7 +258,7 @@ public class EscprWriter(
             'E'.code.toByte(), 'S'.code.toByte(), 'C'.code.toByte(), 'P'.code.toByte(),
             'R'.code.toByte(), 'L'.code.toByte(), 'i'.code.toByte(), 'b'.code.toByte(),
         )
-        private val REMOTE_HD_LINUX = byteArrayOf('H'.code.toByte(), 'D'.code.toByte(), 0x03, 0x00, 0x00, 0x03, 0x01)
+        private val REMOTE_HD_LINUX = byteArrayOf('H'.code.toByte(), 'D'.code.toByte(), 0x03, 0x00, 0x00, 0x03, 0xFF.toByte())
         private val REMOTE_PP_AUTO = byteArrayOf('P'.code.toByte(), 'P'.code.toByte(), 0x03, 0x00, 0x00, 0x01, 0xFF.toByte())
         private val REMOTE_DP_DUPLEX = byteArrayOf('D'.code.toByte(), 'P'.code.toByte(), 0x02, 0x00, 0x00, 0x02)
         private val REMOTE_LD = byteArrayOf('L'.code.toByte(), 'D'.code.toByte(), 0x00, 0x00)
