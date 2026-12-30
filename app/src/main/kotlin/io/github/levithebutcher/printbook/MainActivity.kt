@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        cleanupStaleTempFiles()
         if (savedInstanceState == null) handleIncoming(intent)
         setContent {
             val prefs by viewModel.prefs.collectAsStateWithLifecycle()
@@ -108,6 +110,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncoming(intent)
+    }
+
+    private fun cleanupStaleTempFiles() {
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        listOf("camera_photos", "print_temp", "shared_exports", "staging_export").forEach { dirName ->
+            val dir = File(cacheDir, dirName)
+            if (dir.isDirectory) {
+                dir.listFiles()?.forEach { f ->
+                    if (f.isFile && f.lastModified() < cutoff) runCatching { f.delete() }
+                }
+            }
+        }
     }
 
     private fun open(uri: Uri) {
@@ -201,10 +215,12 @@ private fun PrintBookApp(
         }
     }
 
-    if (needsPrinterFirst) {
-        activeTab = PrintBookTab.PRINT
-        showAdd = true
-        onNeedsPrinterHandled()
+    LaunchedEffect(needsPrinterFirst) {
+        if (needsPrinterFirst) {
+            activeTab = PrintBookTab.PRINT
+            showAdd = true
+            onNeedsPrinterHandled()
+        }
     }
 
     val currentSession = session
@@ -288,6 +304,7 @@ private fun PrintBookApp(
                             PrintBookTab.HOME -> PrintBookHomeTab(
                                 printers = printers,
                                 statuses = statuses,
+                                selectedId = selectedId,
                                 recentFiles = recentFiles,
                                 onGoTab = { activeTab = it },
                                 onOpenRecent = { file -> onOpen(Uri.parse(file.uriString)) },
@@ -312,6 +329,7 @@ private fun PrintBookApp(
                             )
                             PrintBookTab.ID -> PrintBookIdStudioTab(
                                 studio = vm.idStudio,
+                                onIdPrefsChanged = vm::persistIdPrefs,
                                 onPickExistingPdf = {
                                     if (printers.isEmpty()) {
                                         activeTab = PrintBookTab.PRINT

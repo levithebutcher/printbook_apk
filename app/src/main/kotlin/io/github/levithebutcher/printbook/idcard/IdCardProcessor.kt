@@ -32,16 +32,50 @@ object IdCardProcessor {
     fun autoDetect(source: Bitmap): IdDetectResult {
         val w = source.width
         val h = source.height
-        // Pre-downscale with Android's filtered scaler when huge (>1600px) so pixel read is tiny & fast
         val scale = if (maxOf(w, h) > 1200) 1200f / maxOf(w, h) else 1f
         val work = if (scale < 1f) {
             Bitmap.createScaledBitmap(source, (w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1), true)
         } else {
             source
         }
-        val pixels = IntArray(work.width * work.height)
-        work.getPixels(pixels, 0, work.width, 0, 0, work.width, work.height)
-        return IdCardAutoDetector.detect(pixels, work.width, work.height)
+        return try {
+            val pixels = IntArray(work.width * work.height)
+            work.getPixels(pixels, 0, work.width, 0, 0, work.width, work.height)
+            IdCardAutoDetector.detect(pixels, work.width, work.height)
+        } finally {
+            if (work !== source && !work.isRecycled) work.recycle()
+        }
+    }
+
+    /** Pixel dimensions matching the requested physical card size (mm) at [dpi] (clamped for safe RAM usage). */
+    fun cardCropSizeFor(cardWidthMm: Double, cardHeightMm: Double, dpi: Int): Pair<Int, Int> {
+        val safeDpi = if (dpi >= 600) 600 else 300
+        val rawW = (cardWidthMm / MM_PER_INCH * safeDpi).roundToInt().coerceIn(400, 2400)
+        val rawH = (cardHeightMm / MM_PER_INCH * safeDpi).roundToInt().coerceIn(300, 2400)
+        return rawW to rawH
+    }
+
+    /** Returns true if [quad] forms a non-degenerate, non-self-intersecting convex quadrilateral. */
+    fun isValidConvexQuad(quad: NormalizedQuad): Boolean {
+        val pts = listOf(quad.tl, quad.tr, quad.br, quad.bl)
+        var sign = 0
+        for (i in 0 until 4) {
+            val a = pts[i]
+            val b = pts[(i + 1) % 4]
+            val c = pts[(i + 2) % 4]
+            val cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
+            if (kotlin.math.abs(cross) < 0.0002f) return false
+            val s = if (cross > 0f) 1 else -1
+            if (sign == 0) sign = s else if (s != sign) return false
+        }
+        // Reject tiny sliver selections
+        var area2 = 0f
+        for (i in 0 until 4) {
+            val a = pts[i]
+            val b = pts[(i + 1) % 4]
+            area2 += a.x * b.y - b.x * a.y
+        }
+        return kotlin.math.abs(area2) * 0.5f >= 0.015f
     }
 
     /** Flattens a tilted card defined by [quad] into an upright rectangle at the requested aspect ratio. */
@@ -230,24 +264,28 @@ object IdCardProcessor {
             val sw = (layout.paperWidthMm * pxPerMm).roundToInt().coerceIn(300, 7200)
             val sh = (layout.paperHeightMm * pxPerMm).roundToInt().coerceIn(300, 7200)
             val sheetBmp = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
-            drawOnCanvas(
-                canvas = Canvas(sheetBmp),
-                scale = pxPerMm,
-                strokeScale = pxPerMm / PT_PER_MM.toFloat(),
-                front = front,
-                back = back,
-                layout = layout,
-                cutStyle = cutStyle,
-                borderStyle = borderStyle,
-                watermarkEnabled = watermarkEnabled,
-                watermarkText = watermarkText,
-            )
-            FileOutputStream(tmp).use { out ->
-                if (format == SheetExportFormat.JPG) {
-                    sheetBmp.compress(Bitmap.CompressFormat.JPEG, 96, out)
-                } else {
-                    sheetBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            try {
+                drawOnCanvas(
+                    canvas = Canvas(sheetBmp),
+                    scale = pxPerMm,
+                    strokeScale = pxPerMm / PT_PER_MM.toFloat(),
+                    front = front,
+                    back = back,
+                    layout = layout,
+                    cutStyle = cutStyle,
+                    borderStyle = borderStyle,
+                    watermarkEnabled = watermarkEnabled,
+                    watermarkText = watermarkText,
+                )
+                FileOutputStream(tmp).use { out ->
+                    if (format == SheetExportFormat.JPG) {
+                        sheetBmp.compress(Bitmap.CompressFormat.JPEG, 96, out)
+                    } else {
+                        sheetBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
                 }
+            } finally {
+                if (!sheetBmp.isRecycled) sheetBmp.recycle()
             }
         }
 

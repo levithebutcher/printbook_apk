@@ -342,7 +342,7 @@ fun PrintScreen(
                                         Text("Raster: ${it.dpi} dpi • ${it.pwgType}", color = p.textMuted, fontSize = 11.sp)
                                     }
                                     if (state.printer?.isUsb == true) {
-                                        Text("1st-print safety: D4 wake preamble + 250 ms settle", color = p.textMuted, fontSize = 11.sp)
+                                        Text("USB Wakeup: Enabled", color = p.textMuted, fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -884,7 +884,14 @@ private fun SidesHelpGlass(plan: PrintPlan?, sides: Sides, backsLastToFirst: Boo
 
 @Composable
 private fun PrintScalingControl(scaling: Scaling, onChange: (Scaling) -> Unit) {
-    var customText by remember { mutableStateOf("100") }
+    var customText by rememberSaveable {
+        mutableStateOf(if (scaling is Scaling.Custom) scaling.percent.toString() else "100")
+    }
+    LaunchedEffect(scaling) {
+        if (scaling is Scaling.Custom && customText.toIntOrNull() != scaling.percent) {
+            customText = scaling.percent.toString()
+        }
+    }
     val selected = when (scaling) {
         Scaling.ActualSize -> 0
         Scaling.FitToPage -> 1

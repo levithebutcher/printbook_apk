@@ -67,6 +67,13 @@ fun PrintBookSettingsScreen(
     onOpenAbout: () -> Unit,
 ) {
     val p = LocalPrintBookPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val versionLabel = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "0.2.0"
+    }
+    var showClearConfirm by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -167,7 +174,7 @@ fun PrintBookSettingsScreen(
                     }
                     HorizontalDivider(color = p.glassBorder)
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onClearRecents).padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { showClearConfirm = true }.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Clear Recent Files List", color = p.error, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -209,9 +216,45 @@ fun PrintBookSettingsScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("About", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("PrintBook v1.0.0 • Developer & Privacy", color = p.textMuted, fontSize = 11.sp)
+                        Text("PrintBook v$versionLabel • Developer & Privacy", color = p.textMuted, fontSize = 11.sp)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = p.textMuted)
+                }
+            }
+        }
+    }
+
+    if (showClearConfirm) {
+        Dialog(onDismissRequest = { showClearConfirm = false }) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.background(p.surfaceElevated.copy(alpha = 0.96f)).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Clear Recent Files?", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Removes the list from Home only. Your saved files in Documents/Pictures stay safe on your device.",
+                        color = p.textMuted,
+                        fontSize = 12.sp,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActionPillButton("Cancel", Modifier.weight(1f)) { showClearConfirm = false }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(p.error.copy(alpha = 0.18f))
+                                .border(1.dp, p.error.copy(alpha = 0.5f), CircleShape)
+                                .clickable {
+                                    showClearConfirm = false
+                                    onClearRecents()
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Clear", color = p.error, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }

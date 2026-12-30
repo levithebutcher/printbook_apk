@@ -24,6 +24,22 @@ data class PrintBookPrefs(
     val sheetCutStyle: String = "BOX",
     val sheetBorderStyle: String = "NONE",
     val sheetExportDpi: Int = 300,
+    // Last-used ID Card Studio preferences (restored across app restarts)
+    val idLastSource: String = "GALLERY",
+    val idFilter: String = "MAGIC",
+    val idArrange: String = "STACKED",
+    val idPaper: String = "A4",
+    val idOrientation: String = "PORTRAIT",
+    val idCardSize: String = "STANDARD",
+    val idCustomW: String = "85.6",
+    val idCustomH: String = "54.0",
+    val idPairs: Int = 1,
+    val idGapMm: Double = 4.0,
+    val idMarginMm: Double = 8.0,
+    val idCutStyle: String = "BOX",
+    val idExportDpi: Int = 300,
+    val idWatermarkEnabled: Boolean = false,
+    val idWatermarkText: String = "",
 ) {
     val themeId: PrintBookThemeId get() = PrintBookThemeId.fromKey(themeKey)
 }

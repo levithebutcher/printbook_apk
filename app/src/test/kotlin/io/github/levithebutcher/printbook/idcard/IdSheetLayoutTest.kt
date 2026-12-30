@@ -61,4 +61,43 @@ class IdSheetLayoutTest {
         assertEquals(2, r.placements.size)
         assertEquals(r.placements[0].x, r.placements[1].x)
     }
+
+    @Test
+    fun `A4 landscape swaps dimensions and fits 3 side-by-side pairs`() {
+        val r = IdSheetLayout.compute(
+            paper = IdPaperPreset.A4,
+            cardWidthMm = 85.6,
+            cardHeightMm = 54.0,
+            arrange = IdArrangeMode.SIDE_BY_SIDE,
+            hasBack = true,
+            requestedPairs = 3,
+            gapMm = 4.0,
+            pairGapMm = 8.0,
+            marginMm = 8.0,
+            orientation = IdPaperOrientation.LANDSCAPE,
+        )
+        assertEquals(297.0, r.paperWidthMm)
+        assertEquals(210.0, r.paperHeightMm)
+        assertEquals(3, r.maxPairs)
+        assertEquals(6, r.placements.size)
+        assertFalse(r.usedStackedFallback)
+    }
+
+    @Test
+    fun `4x6 landscape swaps paper to 152_4 by 101_6`() {
+        val r = IdSheetLayout.compute(
+            paper = IdPaperPreset.PHOTO_4X6,
+            cardWidthMm = 85.6,
+            cardHeightMm = 54.0,
+            arrange = IdArrangeMode.STACKED,
+            hasBack = false,
+            requestedPairs = 1,
+            gapMm = 4.0,
+            marginMm = 6.0,
+            orientation = IdPaperOrientation.LANDSCAPE,
+        )
+        assertEquals(152.4, r.paperWidthMm)
+        assertEquals(101.6, r.paperHeightMm)
+        assertEquals(1, r.placedPairs)
+    }
 }

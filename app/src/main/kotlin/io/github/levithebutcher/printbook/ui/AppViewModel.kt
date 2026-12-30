@@ -16,7 +16,9 @@ import io.github.levithebutcher.printbook.AppContainer
 import io.github.levithebutcher.printbook.idcard.IdArrangeMode
 import io.github.levithebutcher.printbook.idcard.IdCardSizePreset
 import io.github.levithebutcher.printbook.idcard.IdCleanupFilter
+import io.github.levithebutcher.printbook.idcard.IdPaperOrientation
 import io.github.levithebutcher.printbook.idcard.IdPaperPreset
+import io.github.levithebutcher.printbook.idcard.IdSourceKind
 import io.github.levithebutcher.printbook.idcard.NormalizedQuad
 import io.github.levithebutcher.printbook.photo.AdjustState
 import java.text.SimpleDateFormat
@@ -127,10 +129,33 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         photoStudio.loadSheetPrefs(container.prefsStore.prefs.value)
+        idStudio.loadPrefs(container.prefsStore.prefs.value)
         refreshStatuses()
         // A cable plugged in or pulled out, or a permission granted, changes what the USB printers can do.
         viewModelScope.launch {
             container.usbMonitor.attached.drop(1).collect { refreshStatuses() }
+        }
+    }
+
+    fun persistIdPrefs() {
+        container.prefsStore.update { cur ->
+            cur.copy(
+                idLastSource = idStudio.lastSource.name,
+                idFilter = idStudio.filter.name,
+                idArrange = idStudio.arrange.name,
+                idPaper = idStudio.paper.name,
+                idOrientation = idStudio.orientation.name,
+                idCardSize = idStudio.cardSize.name,
+                idCustomW = idStudio.customW,
+                idCustomH = idStudio.customH,
+                idPairs = idStudio.pairs,
+                idGapMm = idStudio.gapMm,
+                idMarginMm = idStudio.marginMm,
+                idCutStyle = idStudio.cutStyle.name,
+                idExportDpi = idStudio.exportDpi,
+                idWatermarkEnabled = idStudio.watermarkEnabled,
+                idWatermarkText = idStudio.watermarkText,
+            )
         }
     }
 
@@ -478,6 +503,7 @@ class IdStudioStateHolder {
     var backFlat by mutableStateOf<Bitmap?>(null)
     var backPreview by mutableStateOf<Bitmap?>(null)
 
+    var lastSource by mutableStateOf(IdSourceKind.GALLERY)
     var filter by mutableStateOf(IdCleanupFilter.MAGIC)
     var brightness by mutableFloatStateOf(0f)
     var contrast by mutableFloatStateOf(1f)
@@ -485,6 +511,7 @@ class IdStudioStateHolder {
 
     var arrange by mutableStateOf(IdArrangeMode.STACKED)
     var paper by mutableStateOf(IdPaperPreset.A4)
+    var orientation by mutableStateOf(IdPaperOrientation.PORTRAIT)
     var cardSize by mutableStateOf(IdCardSizePreset.STANDARD)
     var customW by mutableStateOf("85.6")
     var customH by mutableStateOf("54.0")
@@ -492,7 +519,6 @@ class IdStudioStateHolder {
     var gapMm by mutableDoubleStateOf(4.0)
     var marginMm by mutableDoubleStateOf(8.0)
     var cutStyle by mutableStateOf(CutGuideStyle.BOX)
-    var borderStyle by mutableStateOf(PhotoBorderStyle.NONE)
     var exportDpi by mutableIntStateOf(300)
 
     var watermarkEnabled by mutableStateOf(false)
@@ -500,10 +526,27 @@ class IdStudioStateHolder {
         "FOR KYC ONLY • ${SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).format(Date())}",
     )
 
+    fun loadPrefs(p: PrintBookPrefs) {
+        lastSource = runCatching { IdSourceKind.valueOf(p.idLastSource) }.getOrDefault(IdSourceKind.GALLERY)
+        filter = runCatching { IdCleanupFilter.valueOf(p.idFilter) }.getOrDefault(IdCleanupFilter.MAGIC)
+        arrange = runCatching { IdArrangeMode.valueOf(p.idArrange) }.getOrDefault(IdArrangeMode.STACKED)
+        paper = runCatching { IdPaperPreset.valueOf(p.idPaper) }.getOrDefault(IdPaperPreset.A4)
+        orientation = runCatching { IdPaperOrientation.valueOf(p.idOrientation) }.getOrDefault(IdPaperOrientation.PORTRAIT)
+        cardSize = runCatching { IdCardSizePreset.valueOf(p.idCardSize) }.getOrDefault(IdCardSizePreset.STANDARD)
+        customW = p.idCustomW.ifBlank { "85.6" }
+        customH = p.idCustomH.ifBlank { "54.0" }
+        pairs = p.idPairs.coerceIn(1, 20)
+        gapMm = p.idGapMm.coerceIn(0.0, 12.0)
+        marginMm = p.idMarginMm.coerceIn(0.0, 16.0)
+        cutStyle = runCatching { CutGuideStyle.valueOf(p.idCutStyle) }.getOrDefault(CutGuideStyle.BOX)
+        exportDpi = if (p.idExportDpi == 600) 600 else 300
+        watermarkEnabled = p.idWatermarkEnabled
+        if (p.idWatermarkText.isNotBlank()) watermarkText = p.idWatermarkText
+    }
+
     fun resetAll() {
         frontSource = null; frontFlat = null; frontPreview = null; frontQuad = NormalizedQuad()
         backSource = null; backFlat = null; backPreview = null; backQuad = NormalizedQuad()
-        filter = IdCleanupFilter.MAGIC
         brightness = 0f; contrast = 1f; sharpness = 0f
         stage = IdStage.PICK
     }

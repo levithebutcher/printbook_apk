@@ -29,6 +29,16 @@ data class NormalizedQuad(
 
 enum class IdSide { FRONT, BACK }
 
+enum class IdSourceKind(val label: String) {
+    CAMERA("Cam"),
+    GALLERY("File"),
+}
+
+enum class IdPaperOrientation(val label: String) {
+    PORTRAIT("Portrait"),
+    LANDSCAPE("Landscape"),
+}
+
 enum class IdCleanupFilter(val label: String) {
     ORIGINAL("Original"),
     MAGIC("Magic"),
@@ -85,9 +95,10 @@ object IdSheetLayout {
         gapMm: Double = 4.0,
         pairGapMm: Double = 8.0,
         marginMm: Double = 8.0,
+        orientation: IdPaperOrientation = IdPaperOrientation.PORTRAIT,
     ): IdSheetLayoutResult {
-        val pw = paper.widthMm
-        val ph = paper.heightMm
+        val pw = if (orientation == IdPaperOrientation.LANDSCAPE) paper.heightMm else paper.widthMm
+        val ph = if (orientation == IdPaperOrientation.LANDSCAPE) paper.widthMm else paper.heightMm
         val safeMargin = marginMm.coerceIn(0.0, 20.0)
         val safeGap = gapMm.coerceIn(0.0, 15.0)
         val safePairGap = pairGapMm.coerceIn(2.0, 20.0)

@@ -169,7 +169,11 @@ object PhotoProcessor {
 
         val resized = Bitmap.createScaledBitmap(croppedBitmap, U2NET_SIZE, U2NET_SIZE, true)
         val pixels = IntArray(U2NET_SIZE * U2NET_SIZE)
-        resized.getPixels(pixels, 0, U2NET_SIZE, 0, 0, U2NET_SIZE, U2NET_SIZE)
+        try {
+            resized.getPixels(pixels, 0, U2NET_SIZE, 0, 0, U2NET_SIZE, U2NET_SIZE)
+        } finally {
+            if (resized !== croppedBitmap && !resized.isRecycled) resized.recycle()
+        }
 
         val plane = U2NET_SIZE * U2NET_SIZE
         var maxChannel = 1f
@@ -233,11 +237,19 @@ object PhotoProcessor {
         }
 
         val smallMask = Bitmap.createBitmap(maskPixels, U2NET_SIZE, U2NET_SIZE, Bitmap.Config.ARGB_8888)
-        if (croppedBitmap.width == U2NET_SIZE && croppedBitmap.height == U2NET_SIZE) {
-            smallMask.copy(Bitmap.Config.ARGB_8888, true)
-        } else {
-            Bitmap.createScaledBitmap(smallMask, croppedBitmap.width, croppedBitmap.height, true)
-                .copy(Bitmap.Config.ARGB_8888, true)
+        return@withContext try {
+            if (croppedBitmap.width == U2NET_SIZE && croppedBitmap.height == U2NET_SIZE) {
+                smallMask.copy(Bitmap.Config.ARGB_8888, true)
+            } else {
+                val scaled = Bitmap.createScaledBitmap(smallMask, croppedBitmap.width, croppedBitmap.height, true)
+                try {
+                    if (scaled.isMutable) scaled else scaled.copy(Bitmap.Config.ARGB_8888, true)
+                } finally {
+                    if (scaled.isMutable.not() && scaled !== smallMask && !scaled.isRecycled) scaled.recycle()
+                }
+            }
+        } finally {
+            if (!smallMask.isRecycled) smallMask.recycle()
         }
     }
 
@@ -271,18 +283,23 @@ object PhotoProcessor {
         canvas.drawColor(colorInt)
 
         val fgLayer = Bitmap.createBitmap(croppedBitmap.width, croppedBitmap.height, Bitmap.Config.ARGB_8888)
-        val fc = Canvas(fgLayer)
-        fc.drawBitmap(croppedBitmap, 0f, 0f, null)
         val maskToUse = if (foregroundMask.width == croppedBitmap.width && foregroundMask.height == croppedBitmap.height) {
             foregroundMask
         } else {
             Bitmap.createScaledBitmap(foregroundMask, croppedBitmap.width, croppedBitmap.height, true)
         }
-        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        try {
+            val fc = Canvas(fgLayer)
+            fc.drawBitmap(croppedBitmap, 0f, 0f, null)
+            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            }
+            fc.drawBitmap(maskToUse, 0f, 0f, maskPaint)
+            canvas.drawBitmap(fgLayer, 0f, 0f, null)
+        } finally {
+            if (maskToUse !== foregroundMask && !maskToUse.isRecycled) maskToUse.recycle()
+            if (!fgLayer.isRecycled) fgLayer.recycle()
         }
-        fc.drawBitmap(maskToUse, 0f, 0f, maskPaint)
-        canvas.drawBitmap(fgLayer, 0f, 0f, null)
         return out
     }
 
@@ -294,7 +311,11 @@ object PhotoProcessor {
         val h = (bitmap.height * scale).roundToInt().coerceAtLeast(32)
         val small = Bitmap.createScaledBitmap(bitmap, w, h, true)
         val pixels = IntArray(w * h)
-        small.getPixels(pixels, 0, w, 0, 0, w, h)
+        try {
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+        } finally {
+            if (small !== bitmap && !small.isRecycled) small.recycle()
+        }
 
         val luma = FloatArray(w * h) { i ->
             val p = pixels[i]
@@ -704,23 +725,27 @@ object PhotoProcessor {
             val sheetW = (grid.paperWidthMm * pxPerMm).roundToInt().coerceIn(300, 7200)
             val sheetH = (grid.paperHeightMm * pxPerMm).roundToInt().coerceIn(300, 7200)
             val sheetBmp = Bitmap.createBitmap(sheetW, sheetH, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(sheetBmp)
-            drawSheetOnCanvas(
-                canvas = canvas,
-                scaleX = pxPerMm,
-                scaleY = pxPerMm,
-                strokeScale = pxPerMm / PT_PER_MM.toFloat(),
-                photos = photos,
-                placements = placements,
-                cutStyle = cutStyle,
-                borderStyle = borderStyle,
-            )
-            FileOutputStream(tmp).use { out ->
-                if (format == SheetExportFormat.JPG) {
-                    sheetBmp.compress(Bitmap.CompressFormat.JPEG, 96, out)
-                } else {
-                    sheetBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            try {
+                val canvas = Canvas(sheetBmp)
+                drawSheetOnCanvas(
+                    canvas = canvas,
+                    scaleX = pxPerMm,
+                    scaleY = pxPerMm,
+                    strokeScale = pxPerMm / PT_PER_MM.toFloat(),
+                    photos = photos,
+                    placements = placements,
+                    cutStyle = cutStyle,
+                    borderStyle = borderStyle,
+                )
+                FileOutputStream(tmp).use { out ->
+                    if (format == SheetExportFormat.JPG) {
+                        sheetBmp.compress(Bitmap.CompressFormat.JPEG, 96, out)
+                    } else {
+                        sheetBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
                 }
+            } finally {
+                if (!sheetBmp.isRecycled) sheetBmp.recycle()
             }
         }
 
@@ -763,59 +788,64 @@ object PhotoProcessor {
             }
         }
 
-        for (pl in placements) {
-            val photo = photos.getOrNull(pl.photoIndex) ?: continue
-            val s = pl.slot
-            val dst = RectF(
-                (s.x * scaleX).toFloat(),
-                (s.y * scaleY).toFloat(),
-                ((s.x + s.width) * scaleX).toFloat(),
-                ((s.y + s.height) * scaleY).toFloat(),
-            )
-            val drawBmp = if (s.rotated) {
-                rotatedCache.getOrPut(pl.photoIndex) {
-                    val m = Matrix().apply { postRotate(90f) }
-                    Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height, m, true)
+        try {
+            for (pl in placements) {
+                val photo = photos.getOrNull(pl.photoIndex) ?: continue
+                val s = pl.slot
+                val dst = RectF(
+                    (s.x * scaleX).toFloat(),
+                    (s.y * scaleY).toFloat(),
+                    ((s.x + s.width) * scaleX).toFloat(),
+                    ((s.y + s.height) * scaleY).toFloat(),
+                )
+                val drawBmp = if (s.rotated) {
+                    rotatedCache.getOrPut(pl.photoIndex) {
+                        val m = Matrix().apply { postRotate(90f) }
+                        Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height, m, true)
+                    }
+                } else {
+                    photo
                 }
-            } else {
-                photo
-            }
 
-            // Center-crop source into dst so exact physical aspect never stretches
-            val srcAspect = drawBmp.width.toFloat() / drawBmp.height.toFloat().coerceAtLeast(1f)
-            val dstAspect = dst.width() / dst.height().coerceAtLeast(1f)
-            val srcRect = if (srcAspect > dstAspect) {
-                val cw = (drawBmp.height * dstAspect).roundToInt().coerceIn(1, drawBmp.width)
-                val cx = ((drawBmp.width - cw) / 2f).roundToInt()
-                Rect(cx, 0, cx + cw, drawBmp.height)
-            } else {
-                val ch = (drawBmp.width / dstAspect).roundToInt().coerceIn(1, drawBmp.height)
-                val cy = ((drawBmp.height - ch) / 2f).roundToInt()
-                Rect(0, cy, drawBmp.width, cy + ch)
-            }
-            canvas.drawBitmap(drawBmp, srcRect, dst, imgPaint)
+                // Center-crop source into dst so exact physical aspect never stretches
+                val srcAspect = drawBmp.width.toFloat() / drawBmp.height.toFloat().coerceAtLeast(1f)
+                val dstAspect = dst.width() / dst.height().coerceAtLeast(1f)
+                val srcRect = if (srcAspect > dstAspect) {
+                    val cw = (drawBmp.height * dstAspect).roundToInt().coerceIn(1, drawBmp.width)
+                    val cx = ((drawBmp.width - cw) / 2f).roundToInt()
+                    Rect(cx, 0, cx + cw, drawBmp.height)
+                } else {
+                    val ch = (drawBmp.width / dstAspect).roundToInt().coerceIn(1, drawBmp.height)
+                    val cy = ((drawBmp.height - ch) / 2f).roundToInt()
+                    Rect(0, cy, drawBmp.width, cy + ch)
+                }
+                canvas.drawBitmap(drawBmp, srcRect, dst, imgPaint)
 
-            borderPaint?.let { canvas.drawRect(dst, it) }
+                borderPaint?.let { canvas.drawRect(dst, it) }
 
-            when (cutStyle) {
-                CutGuideStyle.OFF -> Unit
-                CutGuideStyle.BOX, CutGuideStyle.DASHED -> canvas.drawRect(dst, cutPaint)
-                CutGuideStyle.CORNERS -> {
-                    val mark = (2.6f * scaleX).coerceAtLeast(4f)
-                    // TL
-                    canvas.drawLine(dst.left, dst.top, dst.left + mark, dst.top, cutPaint)
-                    canvas.drawLine(dst.left, dst.top, dst.left, dst.top + mark, cutPaint)
-                    // TR
-                    canvas.drawLine(dst.right - mark, dst.top, dst.right, dst.top, cutPaint)
-                    canvas.drawLine(dst.right, dst.top, dst.right, dst.top + mark, cutPaint)
-                    // BL
-                    canvas.drawLine(dst.left, dst.bottom, dst.left + mark, dst.bottom, cutPaint)
-                    canvas.drawLine(dst.left, dst.bottom - mark, dst.left, dst.bottom, cutPaint)
-                    // BR
-                    canvas.drawLine(dst.right - mark, dst.bottom, dst.right, dst.bottom, cutPaint)
-                    canvas.drawLine(dst.right, dst.bottom - mark, dst.right, dst.bottom, cutPaint)
+                when (cutStyle) {
+                    CutGuideStyle.OFF -> Unit
+                    CutGuideStyle.BOX, CutGuideStyle.DASHED -> canvas.drawRect(dst, cutPaint)
+                    CutGuideStyle.CORNERS -> {
+                        val mark = (2.6f * scaleX).coerceAtLeast(4f)
+                        // TL
+                        canvas.drawLine(dst.left, dst.top, dst.left + mark, dst.top, cutPaint)
+                        canvas.drawLine(dst.left, dst.top, dst.left, dst.top + mark, cutPaint)
+                        // TR
+                        canvas.drawLine(dst.right - mark, dst.top, dst.right, dst.top, cutPaint)
+                        canvas.drawLine(dst.right, dst.top, dst.right, dst.top + mark, cutPaint)
+                        // BL
+                        canvas.drawLine(dst.left, dst.bottom, dst.left + mark, dst.bottom, cutPaint)
+                        canvas.drawLine(dst.left, dst.bottom - mark, dst.left, dst.bottom, cutPaint)
+                        // BR
+                        canvas.drawLine(dst.right - mark, dst.bottom, dst.right, dst.bottom, cutPaint)
+                        canvas.drawLine(dst.right, dst.bottom - mark, dst.right, dst.bottom, cutPaint)
+                    }
                 }
             }
+        } finally {
+            rotatedCache.values.forEach { if (!it.isRecycled) it.recycle() }
+            rotatedCache.clear()
         }
     }
 }

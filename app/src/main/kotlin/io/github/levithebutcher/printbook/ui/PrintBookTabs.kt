@@ -83,6 +83,7 @@ import kotlin.math.roundToInt
 fun PrintBookHomeTab(
     printers: List<SavedPrinter>,
     statuses: Map<String, PrinterStatus>,
+    selectedId: String?,
     recentFiles: List<RecentFile>,
     onGoTab: (PrintBookTab) -> Unit,
     onOpenRecent: (RecentFile) -> Unit,
@@ -90,7 +91,7 @@ fun PrintBookHomeTab(
     onPickDocument: () -> Unit,
 ) {
     val p = LocalPrintBookPalette.current
-    val firstPrinter = printers.firstOrNull()
+    val firstPrinter = printers.firstOrNull { it.id == selectedId } ?: printers.firstOrNull()
     val firstStatus = firstPrinter?.let { statuses[it.id] }
     var previewFile by remember { mutableStateOf<RecentFile?>(null) }
 
@@ -324,25 +325,31 @@ private fun RecentFilePreviewDialog(
         }
     }
 
+    val p = LocalPrintBookPalette.current
+    val dialogBg = if (p.isLight) Color(0xFFF6F7FB) else Color(0xFF050506)
+    val barBg = if (p.isLight) Color(0xFFFFFFFF) else Color(0xFF0E0E11)
+    val fg = p.textPrimary
+    val muted = p.textMuted
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(modifier = Modifier.fillMaxSize().background(Color(0xFF050506))) {
+        Column(modifier = Modifier.fillMaxSize().background(dialogBg)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0E0E11))
+                    .background(barBg)
                     .padding(horizontal = 10.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("← Back", color = Color(0xFFE4E4E7), fontSize = 13.sp)
+                    Text("← Back", color = fg, fontSize = 13.sp)
                 }
                 Text(
                     text = file.name,
-                    color = Color.White,
+                    color = fg,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -351,7 +358,7 @@ private fun RecentFilePreviewDialog(
                 )
                 if (zoom > 1.05f) {
                     TextButton(onClick = { zoom = 1f; pan = Offset.Zero }) {
-                        Text("Reset", color = Color(0xFFE4E4E7), fontSize = 12.sp)
+                        Text("Reset", color = fg, fontSize = 12.sp)
                     }
                 }
             }
@@ -400,7 +407,7 @@ private fun RecentFilePreviewDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0E0E11))
+                    .background(barBg)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -411,11 +418,11 @@ private fun RecentFilePreviewDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
-                            Text("‹ Prev", color = if (pageIndex > 0) Color.White else Color(0xFF52525B), fontSize = 12.sp)
+                            Text("‹ Prev", color = if (pageIndex > 0) fg else muted.copy(alpha = 0.45f), fontSize = 12.sp)
                         }
-                        Text("Page ${pageIndex + 1} / $pageCount", color = Color(0xFFD4D4D8), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                        Text("Page ${pageIndex + 1} / $pageCount", color = fg, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
                         TextButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1) {
-                            Text("Next ›", color = if (pageIndex < pageCount - 1) Color.White else Color(0xFF52525B), fontSize = 12.sp)
+                            Text("Next ›", color = if (pageIndex < pageCount - 1) fg else muted.copy(alpha = 0.45f), fontSize = 12.sp)
                         }
                     }
                 }
@@ -439,15 +446,15 @@ private fun RecentFilePreviewDialog(
                         modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text("Share", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Share", color = fg, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = onPrint,
                         modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF4F4F5)),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accent1),
                     ) {
-                        Text("Print", color = Color(0xFF09090B), fontWeight = FontWeight.SemiBold)
+                        Text("Print", color = if (p.isLight) Color.White else Color(0xFF081018), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -462,82 +469,6 @@ private fun QuickTile(title: String, subtitle: String, tint: Color, modifier: Mo
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = p.textMuted, fontSize = 11.sp)
-        }
-    }
-}
-
-/**
- * Tab 3: ID — Phase 1/2 placeholder updated for the user's confirmed Phase 3 role:
- * Aadhaar / PAN / Voter ID / Driving License front+back card resize & A4 copy sheet.
- */
-@Composable
-fun PrintBookIdTab(onPickPhotoToPrint: () -> Unit) {
-    val p = LocalPrintBookPalette.current
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("ID Card Studio", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Aadhaar, PAN & card copy layout • Phase 3", color = p.textMuted, fontSize = 12.sp)
-            }
-        }
-        // Mini visual preview of front + back ID card on A4 sheet
-        item {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .width(146.dp)
-                            .height(186.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        repeat(2) { idx ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(54.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFFE5E7EB))
-                                    .border(1.dp, Color(0xFF9CA3AF), RoundedCornerShape(6.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(if (idx == 0) "Front" else "Back", color = Color(0xFF475569), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                    Text("A4 Sheet • 85.6×54 mm Card Size • Phase 3", color = p.textMuted, fontSize = 12.sp)
-                }
-            }
-        }
-        item {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Coming in Phase 3", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("• Front + Back Aadhaar / PAN / Voter ID on one A4 page", color = p.textMuted, fontSize = 12.sp)
-                    Text("• 4-corner perspective crop & straighten", color = p.textMuted, fontSize = 12.sp)
-                    Text("• Doc Sharp / B&W photocopy cleanup filters", color = p.textMuted, fontSize = 12.sp)
-                }
-            }
-        }
-        item {
-            OutlinedButton(
-                onClick = onPickPhotoToPrint,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Text("Print an Existing ID PDF", color = p.accent1, fontWeight = FontWeight.SemiBold)
-            }
         }
     }
 }
